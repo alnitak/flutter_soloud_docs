@@ -38,6 +38,28 @@ final handle = SoLoud.instance.play3d(
 );
 ```
 
+### Repeating a Positional Sound
+
+`play3dClocked` and `play3dScheduled` take `repeatEvery`, as their 2D versions do: one voice starts the sound again at that period, each pass on its exact sample, until it is stopped. Every pass sounds from the position of the voice, so the 3D setters move the whole repetition.
+
+```dart
+// An enemy machine gun: a shot every 100 ms, from where the enemy is.
+final burst = SoLoud.instance.play3dScheduled(
+  gunshot,
+  Duration.zero,
+  enemy.x, enemy.y, enemy.z,
+  repeatEvery: const Duration(milliseconds: 100),
+);
+
+// While it fires, follow the enemy.
+SoLoud.instance.set3dSourcePosition(burst, enemy.x, enemy.y, enemy.z);
+
+// When it stops firing: the last shots ring out.
+SoLoud.instance.stopRepeating(burst);
+```
+
+A Doppler shift changes the cadence together with the pitch, as it would for a real moving source. See [Repeating a sound](/audio/playback#repeating-a-sound-repeatevery) for the details and the limits.
+
 ## Listener Control
 
 Configure the audio listener (usually your game's camera or player):
