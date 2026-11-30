@@ -20,8 +20,8 @@ flowchart TD
     F -- No --> H["Default: Remote Prebuilt Libraries<br/>(Downloaded on-demand from GitHub releases)"]
 ```
 
-1. **Default Mode (Remote Prebuilt Libraries)**: No configuration is required. Tested, precompiled static and shared Xiph libraries are hosted in the companion repository [flutter_soloud_prebuilds](https://github.com/alnitak/flutter_soloud_prebuilds). On the first build, Dart's Native Assets build hook automatically downloads and caches the matching archive for your target platform and architecture into `.dart_tool/flutter_soloud/xiph/prebuild/`. This keeps the pub package lightweight while ensuring apps run out of the box with zero setup.
-2. **System Libraries Mode (`<platform>_use_system_libs: true`)**: Links against system-installed packages (apt, pacman, dnf, Homebrew, vcpkg). Ideal for Linux distribution packages (`.deb`, `.rpm`, Arch AUR) and custom desktop environments.
+1. **Default Mode (Bundled Prebuilt Libraries)**: No configuration is required. *flutter_soloud* automatically downloads tested, precompiled Xiph binaries from the [flutter_soloud_prebuilds](https://github.com/alnitak/flutter_soloud_prebuilds/releases) GitHub releases (cached in the plugin's `.dart_tool/flutter_soloud/xiph/prebuild/`), then links and packages them. This guarantees that packaged apps (Android AAB/APK, iOS IPA, macOS .app, Windows .exe) run out of the box with zero external dependencies and zero setup.
+2. **System Libraries Mode (`<platform>_use_system_libs: true`)**: Links against system-installed packages (apt, pacman, dnf, Homebrew, vcpkg). Ideal for Linux distribution packages (`.deb`, `.rpm`, Arch AUR).
 3. **Build from Source Mode (`<platform>_force_build_libs: true`)**: Clones the pinned Xiph Git repositories (`ogg`, `vorbis`, `opus`, `flac`) and builds them locally using CMake into `.dart_tool/flutter_soloud/xiph/install/<os>/<arch>` (or `install/ios/<simulator|device>/<arch>` on iOS).
 4. **Without Xiph Mode (`no_xiph_libs: true`)**: Skips Xiph libraries entirely across all platforms to reduce application binary size.
 
@@ -31,35 +31,12 @@ flowchart TD
 
 **No configuration is needed in your `pubspec.yaml`!**
 
-To keep the `flutter_soloud` package footprint small on [pub.dev](https://pub.dev/packages/flutter_soloud), precompiled binaries and C headers are hosted and maintained in the dedicated companion repository:
-
-👉 **[alnitak/flutter_soloud_prebuilds](https://github.com/alnitak/flutter_soloud_prebuilds)**
-
-### About `flutter_soloud_prebuilds`
-The [flutter_soloud_prebuilds](https://github.com/alnitak/flutter_soloud_prebuilds) repository provides automated, reproducible CMake build scripts and multi-platform GitHub Actions workflows. Each release provides pre-compiled, optimized, and stripped libraries for all Flutter-supported targets:
-- **Android**: Prebuilt shared `.so` libraries for all 4 ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`).
-- **iOS**: Universal static `.a` archives covering physical devices (`arm64`) and simulators (`arm64`, `x86_64`).
-- **macOS**: Universal static `.a` archives supporting both Apple Silicon (`arm64`) and Intel (`x86_64`).
-- **Windows**: Precompiled 64-bit (`x64`) and 64-bit ARM (`arm64`) `.zip` packages with DLLs and import libraries.
-- **Linux**: Precompiled 64-bit (`x86_64`) and 64-bit ARM (`aarch64`) `.so` shared libraries.
-- **Include Headers**: Canonical Xiph C headers (`ogg/`, `vorbis/`, `opus/`, `FLAC/`) including generated configuration headers.
-
-### How Download & Caching Work
-When you run `flutter run` or `flutter build`:
-1. The Dart Native Assets build hook (`hook/build.dart`) checks whether prebuilts already exist in the local project cache at `.dart_tool/flutter_soloud/xiph/prebuild/<platform>/`.
-2. If not found, it automatically downloads the matching archive from the latest [GitHub Release](https://github.com/alnitak/flutter_soloud_prebuilds/releases) and extracts it into the cache.
-3. It records the release tag in `flutter_soloud_prebuild_version.txt` inside the cache.
-4. Subsequent builds reuse the cached libraries instantly without downloading again.
-
-### Optional: Pinning a Specific Prebuild Version (`prebuild_tag`)
-By default, the build hook queries the `latest` GitHub release. If your team or CI/CD environment requires pinning a specific release tag, specify `prebuild_tag` in your app's `pubspec.yaml`:
-
-```yaml
-hooks:
-  user_defines:
-    flutter_soloud:
-      prebuild_tag: 'v1.0.1' # Optional: pin to a specific release tag
-```
+By default, the Dart build hook automatically downloads (on the first build) and caches the precompiled libraries in the plugin's `.dart_tool/flutter_soloud/xiph/prebuild/`, then links and bundles them:
+- **Android**: Bundles prebuilt shared `.so` files for all 4 architectures (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) into your APK or AAB bundle under `lib/<abi>/`.
+- **iOS**: Links universal static `.a` archives covering physical devices (`arm64`) and simulators (`arm64`, `x86_64`) directly into the plugin binary.
+- **macOS**: Links universal static `.a` archives supporting both Apple Silicon (`arm64`) and Intel (`x86_64`) directly into `libflutter_soloud.dylib`. This ensures the `.app` or `.dmg` is self-contained and never crashes on user machines that lack Homebrew.
+- **Windows**: Bundles precompiled `x64` or `arm64` `.dll` files next to the compiled executable.
+- **Linux**: Bundles precompiled `x64` or `arm64` `.so` files alongside the application. *(For other architectures, such as 32-bit ARM, use `linux_use_system_libs: true` or `linux_force_build_libs: true`)*.
 
 ---
 
@@ -119,7 +96,7 @@ If you are on Windows and prefer to download prebuilt binaries manually:
 2. **Where to Place the Files**:
    When `windows_use_system_libs: true` is configured, the build hook searches:
    - `%VCPKG_ROOT%\installed\<arch>-windows\lib`
-   - `C:\vcpkg\installed\<arch>-windows\lib`
+   - `C:\vcpkg\installed\<arch>-windows\lib` (when `VCPKG_ROOT` is not set) and `C:\tools\vcpkg\installed\<arch>-windows\lib`
    - `C:\Program Files\Xiph\lib` and `C:\Program Files\Xiph\include`
    - `C:\Xiph\lib` and `C:\Xiph\include`
 
@@ -190,7 +167,8 @@ When built without Xiph:
 - The compiler defines `NO_XIPH_LIBS`.
 - No Xiph libraries are linked or bundled.
 - Compressed audio streaming with Opus/Vorbis/FLAC formats is disabled (`SoLoudXiphLibsNotAvailableException` is thrown if attempted).
-- All standard WAV, MP3, and synthesis features remain 100% operational.
+- Loading Ogg (Vorbis/Opus) files fails, and the Opus, Vorbis and FLAC mixer output encoders are unavailable.
+- WAV, MP3 and FLAC files (decoded by the built-in dr_libs) and synthesis features remain 100% operational.
 
 See [Without Xiph libs](/get_started/no_xiph_libs) for full details.
 

@@ -62,6 +62,7 @@ SoundHandle playClocked(
   Duration? loopingEndAt,
   int? loopingStartOffsetAt,
   int? loopingEndOffsetAt,
+  Duration? repeatEvery,
 });
 ```
 
@@ -135,6 +136,7 @@ SoLoud.instance.resetStreamTime();
 
 - Use `play()` for one-shot, reactive sounds — UI feedback, gunshots on demand, background music, anything looping — where "as soon as possible" is the right answer and the lowest latency matters.
 - Use `playClocked()` for *scheduled* sound — metronomes, step sequencers, rhythm games, footstep or machine-gun patterns, and any rapid repeated effect that must not clump. If you are calling `play()` from a periodic timer and the rhythm matters, switch those calls to `playClocked()` with an accumulated time and stop worrying about the buffer size.
+- When it is the same sound at a fixed period, one call with `repeatEvery` does it without a timer: see [Repeating a sound](#repeating-a-sound-repeatevery).
 
 See `example/lib/metronome/metronome.dart` for a demo of clocked playback.
 
@@ -161,6 +163,7 @@ SoundHandle playScheduled(
   Duration? loopingEndAt,
   int? loopingStartOffsetAt,
   int? loopingEndOffsetAt,
+  Duration? repeatEvery,
 });
 
 // Stop or fade a sound at an absolute engine time. Both are
@@ -196,6 +199,39 @@ Times in the past are harmless: a `playScheduled` in the past plays as soon as p
 - `playClocked` is better for **rapid, open-ended** sounds driven by your own loop (metronome, game SFX patterns): fire-and-forget with your own time base, no clock queries, and its built-in 2-buffer lead absorbs timer jitter automatically.
 - `playScheduled` is better for **pre-planned** playback (scores, manifests): schedule arbitrarily far ahead, pin stops and fades to absolute times, and cancel pending sounds on pause. The price is reading `getEngineTime()` and doing the anchoring yourself — keep a lead of ~100–200 ms so calls always land ahead of their scheduled time.
 
+## Repeating a sound: `repeatEvery`
+
+`playClocked`, `playScheduled`, `play3dClocked`, `play3dScheduled` and the same methods of a mixing bus take an optional `repeatEvery`. With it, one call starts the sound again at that period until the voice is stopped. The engine starts every pass on its exact sample, so the cadence does not depend on a timer, on the frame rate or on the buffer size.
+
+```dart
+// When the trigger is pressed: a shot every 100 ms, the first one at once.
+final burst = SoLoud.instance.playScheduled(
+  gunshot,
+  Duration.zero,
+  repeatEvery: const Duration(milliseconds: 100),
+);
+
+// When it is released: no further shot, and the last ones ring out.
+SoLoud.instance.stopRepeating(burst);
+```
+
+**How it behaves:**
+
+- `soundTime` (or `atTime`) is the time of the first pass. A time of `Duration.zero` with `playScheduled` plays it as soon as possible.
+- A pass does not cut the ones that still sound: a sound longer than the period overlaps itself, up to 256 passes at once.
+- The whole repetition is **one voice** with one `SoundHandle`. `setPause`, `setVolume`, `setPan`, the faders and the 3D setters act on all of it, and it counts as one active voice. Every pass has the same volume, pitch and position.
+- It does not end by itself. `stop(handle)` cuts every pass at once. `stopRepeating(handle)` starts no further pass and lets the ones that sound play to their end; the voice then ends by itself. With `playScheduled`, `duration` stops the whole repetition at `atTime + duration`.
+- The period is measured at the speed the voice starts with (`scale`). Changing the speed afterwards, with `setRelativePlaySpeed` or by the Doppler shift of a 3D voice, changes the cadence together with the pitch. To change the cadence, call `stopRepeating` and start a new repetition.
+
+<Info>
+Only a sound held decoded in memory can repeat: one loaded with `LoadMode.memory` (the default), or a buffer stream with `BufferingType.preserved` after `setDataIsEnded`. A `LoadMode.disk` stream, a buffer stream that still receives data and a waveform throw `SoLoudNotImplementedException`. `repeatEvery` cannot be combined with `looping`.
+</Info>
+
+**`repeatEvery` or one play per sound?**
+
+- `repeatEvery` is better when every pass is the same sound at a fixed period: automatic gunfire, a metronome, an engine tick, steady footsteps.
+- One `playClocked` per sound is better when each one differs (a pitch variation or another position per shot) or when the cadence changes while it plays.
+
 ## Playback Controls
 
 ### Pausing and Resuming
@@ -216,6 +252,12 @@ final isPaused = SoLoud.instance.getPause(handle);
 
 ```dart
 await SoLoud.instance.stop(handle);
+```
+
+A voice started with `repeatEvery` can also be told to start no further pass and let the ones that sound finish:
+
+```dart
+SoLoud.instance.stopRepeating(handle);
 ```
 
 ### Seeking
@@ -299,6 +341,10 @@ SoLoud.instance.setRelativePlaySpeed(handle, 2.0); // Play twice as fast
 final speed = SoLoud.instance.getRelativePlaySpeed(handle);
 ```
 
+<Info>
+`setRelativePlaySpeed()` and the `volume`, `pan` and `scale` arguments of the `play*` methods throw `ArgumentError` for NaN or infinite values.
+</Info>
+
 ## Render-Ahead Ring (Native Only)
 
 The experimental **render-ahead ring** decouples the device buffer period from the engine's internal mixing quantum.
@@ -363,10 +409,12 @@ Protect important sounds from being stopped when voice limit is reached:
 SoLoud.instance.setProtectVoice(musicHandle, true);
 ```
 
+When the voice limit is reached, `play()` never stops a protected voice to make room. Protected voices still count toward the maximum active voice count.
+
 ## Voice Management
 
 ```dart
-// Set maximum number of concurrent sounds (default is 16)
+// Set maximum number of concurrent sounds (default is 16, max 1023)
 SoLoud.instance.setMaxActiveVoiceCount(32);
 
 // Get current number of playing sounds
