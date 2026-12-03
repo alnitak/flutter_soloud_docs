@@ -71,6 +71,40 @@ filters.echoFilter.decay.oscillateFilterParameter(
 - A parameter of a sound's filter needs the handle of the voice (`sound.filters.echoFilter.wet(soundHandle: handle)`): without it, it throws an `ArgumentError`.
 </Info>
 
+## Filter Order
+
+The active filters of a scope (global, a mixing bus, or a sound) process the audio one after the other, in the order of their `index`, `0` first. `activate()` adds a filter last, so by default the order is the order of activation.
+
+Since 5.5.0 a filter can take a position when it is activated, and an active filter can be moved:
+
+```dart
+final filters = SoLoud.instance.filters;
+
+// A limiter must be the last filter, so it catches every peak.
+filters.limiterFilter.activate();
+
+// Added later, the equalizer still goes in front of the limiter.
+filters.parametricEqFilter.activate(index: 0); // equalizer, limiter
+filters.echoFilter.activate(index: 1);         // equalizer, echo, limiter
+
+print(filters.echoFilter.index);    // 1
+print(filters.limiterFilter.index); // 2
+
+// Move an active filter. It keeps its parameter values and its
+// running fades and oscillations.
+filters.echoFilter.moveTo(0);                  // echo, equalizer, limiter
+```
+
+- `activate(index: i)` puts the filter at position `i` and moves the filters from there up by one. `i` goes from `0` to the number of active filters.
+- `moveTo(i)` moves an active filter to position `i`, the index of an active filter.
+- The change happens at once on the audio thread: no audio is processed with a filter missing or applied twice. Deactivating and activating a filter again to reorder it would reset its parameters to their defaults.
+- Custom filter slots take a position in the same way: `filters.customFilter(0).activate(index: 0)`.
+
+<Info>
+- An `index` out of range throws `SoLoudInvalidParameterException`. `moveTo` on a filter that is not active throws `SoLoudFilterNotFoundException`.
+- With the render-ahead ring (`renderAheadFrames` in `init`) the audio already mixed ahead keeps the old order, so a new order is heard after the ring.
+</Info>
+
 ## Common Filter Examples
 
 ### Echo Effect
@@ -161,6 +195,7 @@ filters.freeverbFilter.damp.oscillateFilterParameter(
 - Be careful with feedback parameters in echo/reverb
 - Consider mobile device performance
 - Deactivate unused filters
+- Keep a limiter or a compressor last: activate other filters in front of it with `activate(index:)`
 - Use parameter fading for smooth transitions
 - Test on various devices and platforms
 - Monitor CPU usage when using multiple filters

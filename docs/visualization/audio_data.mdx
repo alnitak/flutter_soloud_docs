@@ -34,7 +34,7 @@ SoLoud.instance.setVisualizationEnabled(
 | `kind` | `VisualizationKind` | `VisualizationKind.waveAndFft` | What data to compute: `wave` only, `fft` only, or `waveAndFft`. |
 | `channel` | `int` | `VisualizationChannel.merged` | Channel selection: `VisualizationChannel.merged` (-1), `VisualizationChannel.all` (-2), or a specific 0-based channel index (`0`, `1`, ...) below the `channels` given to `init`. |
 
-Invalid parameters make `setVisualizationEnabled` throw a `SoLoudCppException`. To visualize a single mixing bus, use `Bus.setVisualizationEnabled` and `Bus.audioVisualizationEvents`.
+Invalid parameters make `setVisualizationEnabled` throw a `SoLoudCppException`. To visualize a single mixing bus, use `Bus.setVisualizationEnabled` and `Bus.audioVisualizationEvents` (see [Mixing Bus Visualization](#mixing-bus-visualization)).
 
 ## AudioVisualizationData
 
@@ -198,6 +198,30 @@ SoLoud.instance.setVisualizationEnabled(
   channel: 0, // Left channel only
 );
 ```
+
+## Mixing Bus Visualization
+
+`Bus.setVisualizationEnabled` analyzes what plays through one [mixing bus](/advanced/mixing_bus), with the same options, and `Bus.audioVisualizationEvents` emits the same `AudioVisualizationData` packets. Use it when only one group of sounds should drive the visuals, such as the music:
+
+```dart
+final musicBus = SoLoud.instance.createMixingBus(name: 'Music')
+  ..playOnEngine()
+  ..setVisualizationEnabled(true, windowSize: 512);
+
+musicBus.audioVisualizationEvents.listen((data) {
+  final fft = data.fftData; // the music only
+});
+
+// Peak level of a channel, for a VU meter. It needs the visualization on.
+final left = musicBus.getChannelVolume(0);
+```
+
+Since 5.5.0:
+
+- The data is what leaves the bus: after its filters and scaled by its volume (fades included), before its pan. A low-pass on the bus removes the treble from its FFT, and a bus faded out reads silence. It used to be what was mixed into the bus, before its filters and volume.
+- The packets are in time with what is heard. With the render-ahead ring (`renderAheadFrames` in `init`) a bus is mixed ahead of the output device; each window now ends at the frame the device has just read, and a new one comes every device period. The data used to lead the sound by up to the ring.
+
+A bus emits nothing while nothing is mixed through it (before `playOnEngine()`, or while it or an outer bus is paused or stopped), and silent packets while it plays with no sound in it. A bus mixes at the engine's sample rate, so FFT bin `k` is centered at `k * sampleRate / windowSize` Hz, as for the engine output.
 
 ## FFT Smoothing
 

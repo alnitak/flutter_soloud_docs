@@ -161,6 +161,14 @@ musicBus.filters.lofiFilter
 sfxBus.filters.pitchShiftFilter.deactivate();
 ```
 
+The filters of a bus process its audio in `index` order. `activate(index: 0)` puts a filter first, and `moveTo(index)` moves an active one with its parameter values (see [Filter Order](/advanced/filters#filter-order)):
+
+```dart
+musicBus.filters.limiterFilter.activate();
+// In front of the limiter, which stays last.
+musicBus.filters.parametricEqFilter.activate(index: 0);
+```
+
 <Info>
 Bus filters can be activated before the bus plays, but their parameters can be set, read, faded or oscillated only after `playOnEngine()`: until then they throw a `SoLoudCppException`. Bus filter parameters are methods (`delay()`, `shift()`); their optional `soundHandle` argument is not needed for a bus and is not supported on Web.
 </Info>
@@ -179,6 +187,28 @@ sfxBus.setVisualizationEnabled(true);
 final leftVolume = sfxBus.getChannelVolume(0);
 final rightVolume = sfxBus.getChannelVolume(1); // 0 on a mono bus
 ```
+
+## Bus Visualization
+
+A bus can be analyzed on its own, so a spectrum or a level meter follows only the music, or only the effects. The options and the packets are the same as for the engine output (see [Audio Visualization](/visualization/audio_data)):
+
+```dart
+musicBus.setVisualizationEnabled(true, windowSize: 512);
+
+final subscription = musicBus.audioVisualizationEvents.listen((data) {
+  final fft = data.fftData;   // the music only
+  final wave = data.waveData;
+});
+
+// Later
+musicBus.setVisualizationEnabled(false);
+await subscription.cancel();
+```
+
+- The data is what leaves the bus: after its filters and scaled by its volume (fades included), before its pan. A low-pass on the bus removes the treble from its data, and a bus faded out reads silence. Before 5.5.0 the data was taken before the bus's filters and volume.
+- The packets are in time with what is heard. With the render-ahead ring (`renderAheadFrames` in `init`) each window ends at the frame the device has just read, and a new one comes every device period.
+- Nothing is emitted while nothing is mixed through the bus: before `playOnEngine()`, or while the bus or an outer bus is paused or stopped. A playing bus with no sound in it emits silent packets.
+- The visualization belongs to the bus: it stays enabled until it is disabled, the bus is disposed, or the engine is deinitialized.
 
 ## Complete Example
 

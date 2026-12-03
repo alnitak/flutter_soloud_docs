@@ -360,7 +360,7 @@ Future<void> playCustomSound() async {
 
 ### Configuring a Custom Filter Slot
 
-Attach up to **8 independent custom filter slots (`0..7`)** to any scope (Global, Mixing Bus, or Single Sound). Parameters can be read and set only while the slot is active: on an inactive slot they throw `SoLoudFilterNotFoundException`, and an invalid parameter index throws `SoLoudInvalidParameterException`:
+Attach up to **8 independent custom filter slots (`0..7`)** to any scope (Global, Mixing Bus, or Single Sound). A slot takes a position among the filters of its scope like a built-in filter: `activate(index: 0)` puts it first and `moveTo(index)` moves it (see [Filter Order](/advanced/filters#filter-order)). Parameters can be read and set only while the slot is active: on an inactive slot they throw `SoLoudFilterNotFoundException`, and an invalid parameter index throws `SoLoudInvalidParameterException`:
 
 ```dart
 Future<void> setupCustomFilter() async {
