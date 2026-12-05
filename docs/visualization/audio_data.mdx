@@ -228,14 +228,34 @@ A bus emits nothing while nothing is mixed through it (before `playOnEngine()`, 
 To create smooth, aesthetically pleasing spectrum meters without erratic flickering, use `setFftSmoothing`:
 
 ```dart
-// Smooth value between 0.0 (no smoothing) and 1.0 (maximum smoothing)
+// How slowly a bin falls: between 0.0 (no smoothing) and 1.0 (it never falls)
 SoLoud.instance.setFftSmoothing(0.85);
+
+// The same, with a softer rise too
+SoLoud.instance.setFftSmoothing(0.85, attack: 0.5);
 ```
 
-Smoothing is applied over time to the linear magnitude of each bin before it is converted to decibels (as in the Web Audio API `AnalyserNode`), where `X_t` is the new magnitude:
-$$\text{band}_{t} = \text{smooth} \times \text{band}_{t-1} + (1 - \text{smooth}) \times X_t$$
+The first value is the **decay**, the factor for a bin that falls. `attack` is the factor for a bin that rises, `0.0` when left out. With every analyzed window, the linear magnitude of each bin moves toward the new one `X_t` before it is converted to decibels:
+$$\text{band}_{t} = \text{factor} \times \text{band}_{t-1} + (1 - \text{factor}) \times X_t$$
+
+| Call | A bin that rises | A bin that falls |
+|---|---|---|
+| nothing (the default) | at once | factor `0.8` |
+| `setFftSmoothing(0.9)` | at once | factor `0.9` |
+| `setFftSmoothing(0.9, attack: 0.5)` | factor `0.5` | factor `0.9` |
+| `setFftSmoothing(0.8, attack: 0.8)` | factor `0.8` | factor `0.8` |
+| `setFftSmoothing(0)` | at once | at once |
+
+- With no attack a beat shows the moment it sounds and then sinks back, like a level meter.
+- With `attack` equal to the decay the smoothing is the one of the Web Audio API `AnalyserNode` (`smoothingTimeConstant`).
+- Every call sets both factors: a call without `attack` sets the attack back to `0.0`.
+- The factor applies to each packet, so the same value looks slower when the packets come less often, as with a larger `bufferSize`.
 
 Values outside `0.0..1.0` are clamped. The setting applies to the engine output and to every mixing bus.
+
+<Info>
+Before 5.5.1 there was no `attack`: one factor smoothed rises and falls alike. To keep that look, pass `attack` equal to the first value.
+</Info>
 
 ## FFT Decibel Range
 
