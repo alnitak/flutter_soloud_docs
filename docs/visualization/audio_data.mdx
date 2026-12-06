@@ -251,7 +251,48 @@ $$\text{band}_{t} = \text{factor} \times \text{band}_{t-1} + (1 - \text{factor})
 - Every call sets both factors: a call without `attack` sets the attack back to `0.0`.
 - The factor applies to each packet, so the same value looks slower when the packets come less often, as with a larger `bufferSize`.
 
-Values outside `0.0..1.0` are clamped. The setting applies to the engine output and to every mixing bus.
+Values outside `0.0..1.0` are clamped. The setting applies to the engine output and to every mixing bus that has no smoothing of its own.
+
+### One bus with its own smoothing
+
+`SoLoud.instance.setFftSmoothing` is one setting for every visualization. Since 5.5.2 a mixing bus can have factors of its own with `Bus.setFftSmoothing`, which takes the same values. The bus then ignores the shared setting:
+
+```dart
+// The music bars sink slowly, whatever the other visualizations use
+musicBus.setFftSmoothing(0.9);
+
+// Raw data from this bus only, for code that smooths it itself
+effectsBus.setFftSmoothing(0);
+
+// Follow SoLoud.instance.setFftSmoothing again
+musicBus.resetFftSmoothing();
+```
+
+The factors belong to the bus. They can be set before its visualization is enabled, and they are kept when it is disabled and enabled again, until `resetFftSmoothing()` or until the bus is disposed.
+
+### Reading the factors back
+
+Since 5.5.2 the factors can be read, as the decibel range can:
+
+| Getter | Value |
+|---|---|
+| `SoLoud.instance.fftSmoothing` | the decay, `0.8` before any call |
+| `SoLoud.instance.fftAttack` | the attack, `0.0` before any call |
+| `bus.fftSmoothing`, `bus.fftAttack` | those of the bus, `null` while it has none of its own |
+
+They give what the engine applies, so a value set outside `0.0..1.0` reads clamped. Use them to change the smoothing for a while and put it back as it was:
+
+```dart
+final smooth = bus.fftSmoothing;
+final attack = bus.fftAttack;
+bus.setFftSmoothing(0);
+// ...
+if (smooth == null) {
+  bus.resetFftSmoothing();
+} else {
+  bus.setFftSmoothing(smooth, attack: attack!);
+}
+```
 
 <Info>
 Before 5.5.1 there was no `attack`: one factor smoothed rises and falls alike. To keep that look, pass `attack` equal to the first value.
