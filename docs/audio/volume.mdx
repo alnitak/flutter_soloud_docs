@@ -19,8 +19,16 @@ final volume = SoLoud.instance.getVolume(handle);
 // Fade volume over time
 SoLoud.instance.fadeVolume(
   handle,
+  0.5, // target volume
+  Duration(seconds: 2), // fade duration
+);
+
+// Fade out and stop the sound when the fade ends (since 5.5.3)
+SoLoud.instance.fadeVolume(
+  handle,
   0.0, // target volume
   Duration(seconds: 2), // fade duration
+  thenStop: true,
 );
 
 // Oscillate volume
@@ -65,6 +73,8 @@ SoLoud.instance.oscillateGlobalVolume(
 <Info>
 Volumes, fade targets and oscillation limits must be finite: NaN or infinite values throw `ArgumentError`. Fades and oscillations on a handle that is no longer playing are silently ignored.
 </Info>
+
+With `thenStop: true` the sound is stopped at the end of the fade, whatever the target volume is, as with `fadeScheduled`. On a paused sound the fade and its stop wait until the sound is resumed. To only stop a sound without a click, `stop(handle, fadeOut: ...)` is simpler: see [Stopping Playback](/audio/playback#stopping-playback).
 
 ## Panning Control
 
