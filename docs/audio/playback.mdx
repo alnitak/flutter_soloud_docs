@@ -268,9 +268,9 @@ await SoLoud.instance.stop(
 - The future completes when the fade has ended and the sound is stopped. Until then the handle is valid.
 - A sound that is not heard is stopped at once, as without `fadeOut`: a paused one, one that has not started yet (`playScheduled`) and one at volume 0. So is every sound while the audio device is stopped.
 - Calling `stop` again during the fade never makes the sound last longer: without `fadeOut` it stops at once, with a shorter one it ends sooner. A stop already scheduled (`scheduleStop`, `stopScheduled`, `fadeScheduled`) is not postponed either.
-- The fade moves the volume of the handle. Do not call `setVolume` or `fadeVolume` on it during the fade: they would undo the fade, not the stop.
+- The fade is not the volume of the handle: `getVolume` still returns the volume that was set, and a `setVolume` or a `fadeVolume` during the fade changes the level of the sound, not the fade.
 - `handle` can be a voice group: each of its voices fades or stops at once by its own state.
-- With the render-ahead ring (`init(renderAheadFrames:)`) a fade of 8 ms or more starts after the audio that is already mixed, so the sound ends later than `fadeOut` by the depth of the ring.
+- With the render-ahead ring (`init(renderAheadFrames:)`) the fade starts after the audio that is already mixed, so the sound is heard to end later than `fadeOut` by the depth of the ring.
 
 For a fade-out that is meant to be heard, see `fadeVolume` with `thenStop` in [Volume & Panning](/audio/volume).
 
