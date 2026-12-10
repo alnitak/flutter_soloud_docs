@@ -248,6 +248,26 @@ SoLoud.instance.setPause(handle, false); // resume
 final isPaused = SoLoud.instance.getPause(handle);
 ```
 
+A pause cuts the sound where it is, and a resume starts it there at full level. When the sound is loud at that point, both are often heard as a click. Since 5.5.3 `fade` fades the sound to silence before pausing it, and fades it back in when it resumes:
+
+```dart
+const fade = Duration(milliseconds: 20);
+
+SoLoud.instance.setPause(handle, true, fade: fade); // fade out, then pause
+SoLoud.instance.setPause(handle, false, fade: fade); // resume and fade in
+SoLoud.instance.pauseSwitch(handle, fade: fade);
+```
+
+10 to 20 milliseconds are enough to remove the click. `fade` is off by default (`Duration.zero`).
+
+- The calls return at once. `getPause` returns the state that was asked for: `true` as soon as the pause is requested, while the sound still fades out.
+- During the fade out the sound plays on: its position moves and its filters run. It is paused when the fade ends.
+- A sound that is not heard is paused at once, as without `fade`: one that has not started yet (`playScheduled`) and one at volume 0. So is every sound while the audio device is stopped.
+- Resuming with `fade` during the fade out turns the fade back from the level it has reached: a quick pause and resume does not leave a gap. Resuming without `fade` puts the sound back at full level at once.
+- The fade is not the volume of the handle: `getVolume` still returns the volume that was set, and a `setVolume` or a `fadeVolume` during the fade changes the level of the sound, not the fade.
+- `handle` can be a voice group or the handle of a [mixing bus](/advanced/mixing_bus): a pause menu can fade everything a bus plays with one call.
+- With the render-ahead ring (`init(renderAheadFrames:)`) the fades start after the audio that is already mixed.
+
 ### Stopping Playback
 
 ```dart
@@ -284,11 +304,35 @@ SoLoud.instance.stopRepeating(handle);
 
 ```dart
 // Seek to specific position
-SoLoud.instance.seek(handle, Duration(seconds: 5));
+await SoLoud.instance.seek(handle, const Duration(seconds: 5));
 
 // Get current position
 final position = SoLoud.instance.getPosition(handle);
 ```
+
+Since 5.5.3 `seek` returns a `Future<void>`; before, it returned nothing. Without `fade` the sound is moved before `seek` returns, as it always was, and the future does not need to be awaited. In a project that enables the `unawaited_futures` or `discarded_futures` lint, add `await` or wrap the call in `unawaited(...)`.
+
+A seek makes the sound jump from one point to another, which is often heard as a click. With `fade` the sound fades to silence, is moved, and fades back in over the same time:
+
+```dart
+await SoLoud.instance.seek(
+  handle,
+  const Duration(seconds: 30),
+  fade: const Duration(milliseconds: 20),
+);
+```
+
+10 to 20 milliseconds are enough to remove the click. `fade` is off by default (`Duration.zero`).
+
+- The future completes when the sound has been moved, after the fade out. Until then `getPosition` returns the position before the seek, still moving on.
+- Seeking again before the sound has been moved, as a slider does while it is dragged, only replaces the position. The sound is moved once, to the last one, and every future returned meanwhile completes then: no debounce is needed.
+- A sound that is not heard has nothing to fade out and is moved at once: a paused one (it fades in when it resumes), one that has not started yet (`playScheduled`) and one at volume 0. So is every sound while the audio device is stopped.
+- If the sound ends or is stopped during the fade out, it is not moved and the future completes normally.
+- With `fade`, an error of the seek itself completes the future instead of being thrown by the call, and the sound fades back in where it is. Errors known before the fade (a handle that cannot seek, a negative `fade`) are still thrown by the call.
+- A sound that is fading out to a pause (`setPause` with `fade`) is moved when it has been paused, with or without `fade`.
+- The fade is not the volume of the handle: `getVolume` and `setVolume` are not affected.
+- `handle` can be a voice group.
+- With the render-ahead ring (`init(renderAheadFrames:)`) the fades start after the audio that is already mixed.
 
 ## Looping
 
