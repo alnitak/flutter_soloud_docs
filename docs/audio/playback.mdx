@@ -40,6 +40,24 @@ To make things simpler and faster in some circumstances, you can use the `playSo
 SoLoud.instance.playSource(asset: 'assets/your-audio-file.mp3'); // accepts file and url also
 ```
 
+### Starting a sound without a click
+
+A sound starts at its full volume from its first sample. When that sample is not silence, the start is often heard as a click: a loop region that starts in the middle of the sound (`loopingStartAt`), a sound started paused and moved with `seek`, a recording cut in the middle of a wave. Since 5.5.3 `fadeIn` fades the sound in from silence:
+
+```dart
+final handle = SoLoud.instance.play(
+  sound,
+  fadeIn: const Duration(milliseconds: 20),
+);
+```
+
+10 to 20 milliseconds are enough to remove the click; a longer time is a fade-in. `fadeIn` is off by default (`Duration.zero`).
+
+- The fade does not use the volume of the sound: `getVolume` gives the `volume` asked from the start, and `fadeVolume` can run at the same time.
+- A sound started with `paused: true` fades in when it is resumed.
+- The fade is made once, when the sound starts: not when it loops.
+- `play3d`, `bus.play` and `bus.play3d` take the same parameter.
+
 ## Sample-accurate scheduling with `playClocked`
 
 When you call `play()`, the sound starts at the beginning of the **next output audio buffer**. This has two consequences:
