@@ -292,6 +292,21 @@ await SoLoud.instance.stop(
 - `handle` can be a voice group: each of its voices fades or stops at once by its own state.
 - With the render-ahead ring (`init(renderAheadFrames:)`) the fade starts after the audio that is already mixed, so the sound is heard to end later than `fadeOut` by the depth of the ring.
 
+`stopAll` and `stopAudioSource` take the same `fadeOut`:
+
+```dart
+// Every sound that is playing
+SoLoud.instance.stopAll(fadeOut: const Duration(milliseconds: 20));
+
+// Every instance of one sound
+SoLoud.instance.stopAudioSource(
+  sound,
+  fadeOut: const Duration(milliseconds: 20),
+);
+```
+
+They return at once, without waiting for the fade: each sound ends, and emits its `handleIsNoMoreValid` event, when its fade is over. A sound played during the fade is not stopped. To dispose a sound that is playing without a click, see [Loading Audio](/audio/loading).
+
 For a fade-out that is meant to be heard, see `fadeVolume` with `thenStop` in [Volume & Panning](/audio/volume).
 
 A voice started with `repeatEvery` can also be told to start no further pass and let the ones that sound finish:
