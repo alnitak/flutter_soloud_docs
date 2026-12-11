@@ -149,11 +149,13 @@ See `example/lib/metronome/metronome.dart` for a demo of clocked playback.
 final now = SoLoud.instance.getEngineTime();
 
 // Start a sound at an absolute engine time, with sample accuracy, at any
-// distance in the future. Optional [duration] stops it automatically.
+// distance in the future. Optional [duration] stops it automatically, and
+// [fadeOut] fades it out over the end of that duration.
 SoundHandle playScheduled(
   AudioSource sound,
   Duration atTime, {
   Duration? duration,
+  Duration fadeOut = Duration.zero,
   int busId = 0,
   double volume = 1,
   double pan = 0,
@@ -167,8 +169,13 @@ SoundHandle playScheduled(
 });
 
 // Stop or fade a sound at an absolute engine time. Both are
-// sample-accurate; [thenStop] stops the sound when the fade ends.
-void stopScheduled(SoundHandle handle, Duration atTime);
+// sample-accurate; [fadeOut] fades the sound out before the stop, and
+// [thenStop] stops the sound when the fade ends.
+void stopScheduled(
+  SoundHandle handle,
+  Duration atTime, {
+  Duration fadeOut = Duration.zero,
+});
 void fadeScheduled(
   SoundHandle handle,
   Duration atTime,
@@ -193,6 +200,44 @@ final cutoff = SoLoud.instance.getEngineTime();
 ```
 
 Times in the past are harmless: a `playScheduled` in the past plays as soon as possible, a `stopScheduled`/`fadeScheduled` in the past applies immediately. There is no anchor to reset and no time-window limit. Scheduled stops are sample-accurate — unlike `scheduleStop()`, which measures from call time and is quantized to buffer boundaries. Also available as `bus.playScheduled(...)`.
+
+### A scheduled stop without a click
+
+A sound that is cut while it plays is often heard to click, and a scheduled stop is such a cut. Since 5.5.3 `stopScheduled`, `scheduleStop` and the `duration` of `playScheduled` and `play3dScheduled` take a `fadeOut`: the sound fades to silence over that time before the stop.
+
+```dart
+// A note of half a second with a release of 20 milliseconds.
+SoLoud.instance.playScheduled(
+  note,
+  atTime,
+  duration: const Duration(milliseconds: 500),
+  fadeOut: const Duration(milliseconds: 20),
+);
+
+// The same for a sound that is already playing.
+SoLoud.instance.stopScheduled(
+  handle,
+  noteOff,
+  fadeOut: const Duration(milliseconds: 20),
+);
+
+// Stop in two seconds, fading out over the last half second.
+SoLoud.instance.scheduleStop(
+  handle,
+  const Duration(seconds: 2),
+  fadeOut: const Duration(milliseconds: 500),
+);
+```
+
+- The fade **ends** at the stop: it starts `fadeOut` earlier, and the sound is silent on time. A note keeps its length. `fadeScheduled(..., thenStop: true)` is the opposite: its fade starts at the given time.
+- When the stop is nearer than `fadeOut`, the fade starts at once, from full level, and takes the time there is. A stop time already in the past leaves none, and the sound is cut: to stop a sound now without a click use `stop(handle, fadeOut: ...)`.
+- The `fadeOut` of a `duration` is never longer than the `duration`, and without a `duration` it does nothing.
+- The fade is not the volume of the handle: `getVolume` still returns the volume that was set, and `setVolume` and the volume faders can be used during it.
+- With `fadeOut`, `scheduleStop` stops the sound on its exact sample, as `stopScheduled` does.
+- A later `stopScheduled`, or a later `scheduleStop` with a `fadeOut`, replaces the stop and its fade.
+- Like the stop itself, the fade waits while the sound is paused.
+
+10 to 30 milliseconds are a release that removes the click; a longer time is a fade-out. `fadeOut` is off by default (`Duration.zero`). The same parameter is on `bus.playScheduled(...)` and `bus.play3dScheduled(...)`.
 
 **`playClocked` or `playScheduled`?**
 
