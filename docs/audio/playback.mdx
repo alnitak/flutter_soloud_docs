@@ -526,6 +526,8 @@ final activeVoices = SoLoud.instance.getActiveVoiceCount();
 final isValid = SoLoud.instance.getIsValidVoiceHandle(handle);
 ```
 
+When more sounds play than the limit, after lowering it for example, only the loudest are mixed. The others are not heard and stay where they are. Since 5.5.3 a sound that gets a place in the mix again fades in over 10 ms instead of starting with a click; the moment it is left out is still a cut.
+
 ## Best Practices
 
 - Always keep track of sound handles for sounds you need to control
