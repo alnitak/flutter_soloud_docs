@@ -51,7 +51,7 @@ No explicit end-of-stream call is needed. When the engine has received enough se
 | Method | Purpose |
 |--------|---------|
 | `setPullBufferStream` | Creates a pull buffer stream. Requires the total audio size, the circular buffer size, and a trigger position. |
-| `addPullBufferDataStream` | Feeds a chunk of encoded data into the stream. `offset` is the byte offset of the chunk in the original stream (0 appends the next sequential chunk). The engine decodes it and writes the decoded samples into the circular buffer. When the sequential data reaches `audioSizeBytes`, the stream ends automatically. Throws a `SoLoudCppException` if the data cannot be added (on all platforms, Web included; on Web, when called synchronously inside `onMoreDataIsNeeded`, the data is added after the callback returns and an error is only logged). |
+| `addPullBufferDataStream` | Feeds a chunk of encoded data into the stream. `offset` is the byte offset of the chunk in the original stream: pass the one `onMoreDataIsNeeded` gave. Since 5.5.3 a chunk whose offset the stream no longer waits for, such as one requested before a seek that arrives after it, is dropped without an error. `0` always appends the chunk as the next one, wherever it comes from. The engine decodes it and writes the decoded samples into the circular buffer. When the sequential data reaches `audioSizeBytes`, the stream ends automatically. Throws a `SoLoudCppException` if the data cannot be added (on all platforms, Web included; on Web, when called synchronously inside `onMoreDataIsNeeded`, the data is added after the callback returns and an error is only logged). |
 | `getPullBufferTimeRange` | Returns a record `(error, startTime, endTime)` with the decoded time range (as `Duration`s) currently in the circular buffer. The playhead is usually near the start of this range. |
 | `resetPullBufferStream` | Resets the pull buffer stream. |
 
@@ -66,7 +66,7 @@ No explicit end-of-stream call is needed. When the engine has received enough se
 | `sampleRate`, `channels` | Used for raw PCM only (defaults 44100 and `Channels.stereo`); ignored with `BufferType.auto`. |
 | `autoDispose` | If `true`, the source is disposed automatically when all its handles have finished playing. Default `false`. |
 | `onMoreDataIsNeeded` | Callback invoked when the engine needs more encoded data. It receives the requested byte `offset`. |
-| `onBuffering` | Optional callback called when the engine starts (`isBuffering = true`) or stops buffering, with the handle and the time in seconds. <br/>Since 5.5.3 the sound fades out before the stream pauses to buffer or runs out of data, and fades in when it goes on, also after a seek to a part that is not decoded yet. |
+| `onBuffering` | Optional callback, with the handle and the decoded audio still buffered, in seconds. Called with `isBuffering = true` when the sound runs out of decoded audio, or nearly, before the end of the stream: the sound pauses and its position holds until enough audio is buffered again (half a second, or less with a small buffer or at the end of the stream), then it resumes and the callback is called with `isBuffering = false`. A sound played before its first data starts with such a wait. A pause by the user during the wait holds: the sound stays paused, and the end of the wait is still reported. <br/>Before 5.5.3 a short wait was often not reported, and the position kept running through the silence, even past the end of the sound. <br/>Since 5.5.3 the sound fades out before the stream pauses to buffer or runs out of data, and fades in when it goes on, also after a seek to a part that is not decoded yet. |
 | `onMetadata` | Optional callback for metadata discovered during decoding. |
 | `onAudioDuration` | Optional callback called once with the total audio duration in seconds, when it has been determined (also for PCM formats, Web included). |
 
@@ -78,6 +78,7 @@ No explicit end-of-stream call is needed. When the engine has received enough se
 4. Playback starts from the beginning of the decoded window.
 5. As playback advances, the decoded audio ahead of the playhead shrinks. When it crosses the configured threshold, `onMoreDataIsNeeded` is called again.
 6. The decoded window slides forward as new chunks are added, so the playhead stays near the left edge of the buffered range.
+7. If the data does not arrive before the decoded audio runs out, the sound pauses where its audio stopped and `onBuffering` reports it. It resumes by itself once enough audio is buffered again.
 
 ```
 Decoded circular buffer over time
@@ -130,4 +131,5 @@ See `example/lib/pull_buffer/file_stream.dart` for a complete example that strea
 - Choose a `bufferTriggerPosition` that gives enough time to fetch the next chunk before the buffer runs out. The default `0.8` means the next chunk is requested when 20% ahead remains.
 - Keep chunk sizes reasonable. Very large chunks can hide the pull-buffer behavior and cause long decoding pauses; very small chunks can cause frequent callbacks.
 - Handle errors in `addPullBufferDataStream` and stop adding data if the stream becomes invalid.
+- Pass the `offset` received in `onMoreDataIsNeeded` to `addPullBufferDataStream`. After quick seeks, the answers to earlier requests can still arrive: the engine drops them, and only the data of the latest request plays. No extra bookkeeping is needed in Dart for this.
 - The stream ends automatically once the sequential data reaches `audioSizeBytes`; no explicit end-of-stream call is required.
