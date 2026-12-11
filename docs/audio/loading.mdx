@@ -125,7 +125,7 @@ final sound = await SoLoud.instance.loadFile(
 
 **Memory modes:**
 - `LoadMode.memory` – Loads the entire file into RAM (better performance for small files)
-- `LoadMode.disk` – Streams from disk (lower memory usage, suitable for large files)
+- `LoadMode.disk` – Streams from disk (lower memory usage, suitable for large files). On the Web, where there is no disk, the compressed bytes are kept in memory and decoded while playing: see the [web notes](/get_started/web_notes)
 
 ### From Memory
 

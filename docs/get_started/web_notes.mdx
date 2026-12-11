@@ -89,7 +89,13 @@ flutter run -d chrome --web-browser-flag '--disable-web-security' -t lib/main.da
 ---
 
 ***It is not possible to read a local audio file directly*** on the web. For this reason, `loadMem()` has been added, which requires the `Uint8List` byte buffer of the audio file.
-***NOTE***: on the web the `mode` parameter of `loadMem()` is ignored (`LoadMode.disk` is not possible, since browsers cannot read from the local file system). The audio data is instead fed to the engine in chunks, yielding to the event loop between each chunk, so even large files should not freeze the UI.
+***NOTE***: on the web the `mode` parameter of `loadMem()` (and of `loadAsset()`, `loadUrl()` and `playSource()`, which use it) works as follows:
+- `LoadMode.memory` (the default of the `load*` methods): the audio data is fed to the engine in chunks, yielding to the event loop between each chunk, so even large files should not freeze the UI. Every decoded sample is kept in memory.
+- `LoadMode.disk` (the default of `playSource()`): browsers cannot read from the local file system, so the compressed bytes are kept in memory and each voice decodes them while it plays, as on the other platforms. The load is quick and the sound takes the memory of the file instead of that of its decoded samples (1 MB instead of about 30 MB for a 90 s stereo Ogg). The decoding runs in the audio callback, which is the main thread unless the page is cross-origin isolated, so use it for music and long ambience, not for sounds with many voices. The sound cannot repeat with `repeatEvery`.
+
+M4A/MP4 and AAC are decoded by the browser when loaded, and are kept decoded in memory with either mode.
+
+Before 5.5.1 the `mode` was ignored on the web and every sound was loaded like `LoadMode.memory`.
 If the bytes cannot be decoded, `loadMem()` (and `loadUrl()`) throws `SoLoudFileLoadFailedException`.
 
 ---

@@ -1,6 +1,6 @@
 ---
 title: Xiph Libraries & Codecs
-description: Build options, bundled prebuilts, system package installation, Windows downloads, and platform-specific configuration for Ogg, Vorbis, Opus, and FLAC codecs in flutter_soloud
+description: Build options, remote prebuilts, system package installation, Windows downloads, and platform-specific configuration for Ogg, Vorbis, Opus, and FLAC codecs in flutter_soloud
 ---
 
 ## Overview
@@ -17,7 +17,7 @@ flowchart TD
     D -- Yes --> E["Mode 2: System Libraries<br/>(Links system apt, brew, pacman, vcpkg)"]
     D -- No --> F{"<platform>_force_build_libs: true?"}
     F -- Yes --> G["Mode 3: Build from Source<br/>(Git clone + CMake build into .dart_tool)"]
-    F -- No --> H["Default: Bundled Prebuilt Libraries<br/>(Packaged inside AAB/APK, IPA, APP, EXE)"]
+    F -- No --> H["Default: Remote Prebuilt Libraries<br/>(Downloaded on-demand from GitHub releases)"]
 ```
 
 1. **Default Mode (Bundled Prebuilt Libraries)**: No configuration is required. *flutter_soloud* automatically downloads tested, precompiled Xiph binaries from the [flutter_soloud_prebuilds](https://github.com/alnitak/flutter_soloud_prebuilds/releases) GitHub releases (cached in the plugin's `.dart_tool/flutter_soloud/xiph/prebuild/`), then links and packages them. This guarantees that packaged apps (Android AAB/APK, iOS IPA, macOS .app, Windows .exe) run out of the box with zero external dependencies and zero setup.
@@ -27,7 +27,7 @@ flowchart TD
 
 ---
 
-## 1. Default Mode: Bundled Prebuilt Libraries
+## 1. Default Mode: Remote Prebuilt Libraries
 
 **No configuration is needed in your `pubspec.yaml`!**
 
@@ -138,7 +138,7 @@ Keep in mind that:
 - **Apple (iOS / macOS)** compiles for both device and simulator architectures.
 - Compilation artifacts are cached in `flutter_soloud`'s `.dart_tool/` directory, meaning they persist even after running `flutter clean` in your application (a re-clone and re-compile only occurs if the plugin's `.dart_tool/` is removed or on fresh CI/CD environments without cache).
 
-For everyday development, leaving this option at its default (`false`) to use the bundled precompiled libraries is strongly recommended.
+For everyday development, leaving this option at its default (`false`) to use the remote precompiled libraries is strongly recommended.
 </Warning>
 
 ### Requirements
@@ -171,3 +171,24 @@ When built without Xiph:
 - WAV, MP3 and FLAC files (decoded by the built-in dr_libs) and synthesis features remain 100% operational.
 
 See [Without Xiph libs](/get_started/no_xiph_libs) for full details.
+
+---
+
+## 5. Platform User Defines Reference
+
+All build customization options are configured in your application's `pubspec.yaml` under `hooks.user_defines.flutter_soloud`:
+
+| User Define | Type | Default | Supported Platforms | Description |
+|---|---|---|---|---|
+| `no_xiph_libs` | `bool` | `false` | All | Excludes Xiph codecs entirely, reducing final binary size by 0.6–3 MB. Disables Ogg, Vorbis, Opus, and FLAC streaming. |
+| `prebuild_tag` | `string` | `'latest'` | All | Specific GitHub release tag to download from [flutter_soloud_prebuilds](https://github.com/alnitak/flutter_soloud_prebuilds) (e.g. `'v1.0.1'`). Default queries latest. |
+| `linux_use_system_libs` | `bool` | `false` | Linux | Links against system-installed libraries via `pkg-config` (`apt`, `pacman`, `dnf`). |
+| `use_system_xiph_libs` | `bool` | `false` | Linux | Legacy alias for `linux_use_system_libs`. |
+| `linux_force_build_libs` | `bool` | `false` | Linux | Clones and builds Xiph libraries from Git source tree using CMake and GCC/Clang. |
+| `macos_use_system_libs` | `bool` | `false` | macOS | Links against system or Homebrew-installed Xiph libraries. |
+| `macos_force_build_libs` | `bool` | `false` | macOS | Clones and builds universal Apple Silicon & Intel static libraries from source via CMake. |
+| `windows_use_system_libs` | `bool` | `false` | Windows | Links against system or `vcpkg`-installed libraries. |
+| `windows_force_build_libs` | `bool` | `false` | Windows | Clones and builds Xiph libraries from Git source tree using CMake and MSVC. |
+| `android_force_build_libs` | `bool` | `false` | Android | Clones and builds shared libraries across all 4 Android ABIs using Android NDK and CMake. |
+| `ios_force_build_libs` | `bool` | `false` | iOS | Clones and builds static libraries for device (`arm64`) and simulator (`arm64`, `x86_64`) via CMake. |
+

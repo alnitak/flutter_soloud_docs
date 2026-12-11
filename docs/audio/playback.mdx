@@ -315,6 +315,44 @@ Duration? SoLoud.instance.getLoopEndPoint(handle);
 SoLoud.instance.setLoopEndPoint(handle, time);
 ```
 
+### Fading at the wrap of a loop region
+
+A voice that loops a region wraps from the loop end point straight to the loop point. When the region is cut at any point, such as a passage of a song that the user marks to practise, the two samples on either side of the wrap are unrelated, and the wrap clicks.
+
+Since 5.5.2 `setLoopFadeTime` fades the voice out before the end of the region and in after it wrapped to the loop point, so that the wrap joins two quiet points:
+
+```dart
+final handle = SoLoud.instance.play(
+  sound,
+  looping: true,
+  loopingStartAt: const Duration(seconds: 12),
+  loopingEndAt: const Duration(seconds: 20),
+);
+
+// 5 ms of fade out before 0:20, and 5 ms of fade in after each wrap to 0:12
+SoLoud.instance.setLoopFadeTime(handle, const Duration(milliseconds: 5));
+
+// Read it back
+final fade = SoLoud.instance.getLoopFadeTime(handle);
+
+// Back to a sample-exact wrap
+SoLoud.instance.setLoopFadeTime(handle, Duration.zero);
+```
+
+A few milliseconds are enough to remove the click. The level goes down to silence at the wrap (it is a fade, not a crossfade), so a long fade is heard as a gap.
+
+- The fade time belongs to the voice: set it after `play`, before the voice first reaches the loop end point. It can be changed while the voice plays.
+- It applies only to a region with a loop end point (`loopingEndAt` or `loopingEndOffsetAt` of the `play*` methods, or `setLoopEndPoint`). A sound that loops at its own end does not fade, and neither does one whose loop end point is past its end.
+- Only the frames that follow a wrap fade in. Playing into the region from before its start does not, on the first pass or after a seek.
+- Each fade takes at most a quarter of the region, so a short region keeps an audible middle.
+- A fade out that began runs to its end, also when looping is turned off or the region or the fade time change meanwhile. If the voice then plays on past the loop end instead of wrapping, it fades back in from there.
+- The time is measured on the sound, not on the output: at a relative play speed of `2.0` the fade lasts half as long.
+- A negative time throws `ArgumentError`.
+
+<Info>
+The default is `Duration.zero`, which keeps the wrap sample-exact. Leave it so for sample instruments and for music with prepared loop points, where the two ends of the region already match.
+</Info>
+
 ## Playback Speed
 
 Set initial playback speed directly when starting playback:
