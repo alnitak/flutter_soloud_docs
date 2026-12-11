@@ -80,7 +80,7 @@ final stream = SoLoud.instance.setBufferStream(
 | `channels`             | Number of audio channels (default `Channels.mono`). Used for raw PCM streams. When using `BufferType.auto`, channels are detected automatically from the stream. |
 | `format`               | Audio data format. Options: `f32le`, `s8`, `s16le` (default), `s32le`, or `auto`. <br/>**Note:** `BufferType.auto` autodetects MP3, WAV, FLAC, AAC (ADTS), AC-3, E-AC-3, and Ogg containers with Opus, Vorbis, and FLAC. With this format, the `sampleRate` and `channels` parameters are ignored. *(Note: MP4 and M4A containers are not supported for streaming; on Web, AC-3 and E-AC-3 are not supported by any browser and return `PlayerErrors.audioFormatNotSupported`).* |
 | `autoDispose`          | If `true`, the source is disposed automatically when all its handles have finished playing. Default `false`. |
-| `onBuffering`          | Callback triggered when buffering starts (`isBuffering = true`) and ends (`isBuffering = false`). Receives the playback handle and the current buffered time (in seconds). |
+| `onBuffering`          | Callback triggered when buffering starts (`isBuffering = true`) and ends (`isBuffering = false`). Receives the playback handle and the current buffered time (in seconds). <br/>Since 5.5.3 running out of data does not click: the sound fades out over its last milliseconds of data when it can, and fades in when it resumes. |
 | `onMetadata`          | Callback triggered when starting to add audio data or when metadata changes while streaming. It returns a `AudioMetadata` object. |
 
 ### Buffering Types

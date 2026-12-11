@@ -40,6 +40,24 @@ To make things simpler and faster in some circumstances, you can use the `playSo
 SoLoud.instance.playSource(asset: 'assets/your-audio-file.mp3'); // accepts file and url also
 ```
 
+### Starting a sound without a click
+
+A sound starts at its full volume from its first sample. When that sample is not silence, the start is often heard as a click: a loop region that starts in the middle of the sound (`loopingStartAt`), a sound started paused and moved with `seek`, a recording cut in the middle of a wave. Since 5.5.3 `fadeIn` fades the sound in from silence:
+
+```dart
+final handle = SoLoud.instance.play(
+  sound,
+  fadeIn: const Duration(milliseconds: 20),
+);
+```
+
+10 to 20 milliseconds are enough to remove the click; a longer time is a fade-in. `fadeIn` is off by default (`Duration.zero`).
+
+- The fade does not use the volume of the sound: `getVolume` gives the `volume` asked from the start, and `fadeVolume` can run at the same time.
+- A sound started with `paused: true` fades in when it is resumed.
+- The fade is made once, when the sound starts: not when it loops.
+- `play3d`, `bus.play` and `bus.play3d` take the same parameter.
+
 ## Sample-accurate scheduling with `playClocked`
 
 When you call `play()`, the sound starts at the beginning of the **next output audio buffer**. This has two consequences:
@@ -149,11 +167,13 @@ See `example/lib/metronome/metronome.dart` for a demo of clocked playback.
 final now = SoLoud.instance.getEngineTime();
 
 // Start a sound at an absolute engine time, with sample accuracy, at any
-// distance in the future. Optional [duration] stops it automatically.
+// distance in the future. Optional [duration] stops it automatically, and
+// [fadeOut] fades it out over the end of that duration.
 SoundHandle playScheduled(
   AudioSource sound,
   Duration atTime, {
   Duration? duration,
+  Duration fadeOut = Duration.zero,
   int busId = 0,
   double volume = 1,
   double pan = 0,
@@ -167,8 +187,13 @@ SoundHandle playScheduled(
 });
 
 // Stop or fade a sound at an absolute engine time. Both are
-// sample-accurate; [thenStop] stops the sound when the fade ends.
-void stopScheduled(SoundHandle handle, Duration atTime);
+// sample-accurate; [fadeOut] fades the sound out before the stop, and
+// [thenStop] stops the sound when the fade ends.
+void stopScheduled(
+  SoundHandle handle,
+  Duration atTime, {
+  Duration fadeOut = Duration.zero,
+});
 void fadeScheduled(
   SoundHandle handle,
   Duration atTime,
@@ -193,6 +218,44 @@ final cutoff = SoLoud.instance.getEngineTime();
 ```
 
 Times in the past are harmless: a `playScheduled` in the past plays as soon as possible, a `stopScheduled`/`fadeScheduled` in the past applies immediately. There is no anchor to reset and no time-window limit. Scheduled stops are sample-accurate — unlike `scheduleStop()`, which measures from call time and is quantized to buffer boundaries. Also available as `bus.playScheduled(...)`.
+
+### A scheduled stop without a click
+
+A sound that is cut while it plays is often heard to click, and a scheduled stop is such a cut. Since 5.5.3 `stopScheduled`, `scheduleStop` and the `duration` of `playScheduled` and `play3dScheduled` take a `fadeOut`: the sound fades to silence over that time before the stop.
+
+```dart
+// A note of half a second with a release of 20 milliseconds.
+SoLoud.instance.playScheduled(
+  note,
+  atTime,
+  duration: const Duration(milliseconds: 500),
+  fadeOut: const Duration(milliseconds: 20),
+);
+
+// The same for a sound that is already playing.
+SoLoud.instance.stopScheduled(
+  handle,
+  noteOff,
+  fadeOut: const Duration(milliseconds: 20),
+);
+
+// Stop in two seconds, fading out over the last half second.
+SoLoud.instance.scheduleStop(
+  handle,
+  const Duration(seconds: 2),
+  fadeOut: const Duration(milliseconds: 500),
+);
+```
+
+- The fade **ends** at the stop: it starts `fadeOut` earlier, and the sound is silent on time. A note keeps its length. `fadeScheduled(..., thenStop: true)` is the opposite: its fade starts at the given time.
+- When the stop is nearer than `fadeOut`, the fade starts at once, from full level, and takes the time there is. A stop time already in the past leaves none, and the sound is cut: to stop a sound now without a click use `stop(handle, fadeOut: ...)`.
+- The `fadeOut` of a `duration` is never longer than the `duration`, and without a `duration` it does nothing.
+- The fade is not the volume of the handle: `getVolume` still returns the volume that was set, and `setVolume` and the volume faders can be used during it.
+- With `fadeOut`, `scheduleStop` stops the sound on its exact sample, as `stopScheduled` does.
+- A later `stopScheduled`, or a later `scheduleStop` with a `fadeOut`, replaces the stop and its fade.
+- Like the stop itself, the fade waits while the sound is paused.
+
+10 to 30 milliseconds are a release that removes the click; a longer time is a fade-out. `fadeOut` is off by default (`Duration.zero`). The same parameter is on `bus.playScheduled(...)` and `bus.play3dScheduled(...)`.
 
 **`playClocked` or `playScheduled`?**
 
@@ -248,11 +311,66 @@ SoLoud.instance.setPause(handle, false); // resume
 final isPaused = SoLoud.instance.getPause(handle);
 ```
 
+A pause cuts the sound where it is, and a resume starts it there at full level. When the sound is loud at that point, both are often heard as a click. Since 5.5.3 `fade` fades the sound to silence before pausing it, and fades it back in when it resumes:
+
+```dart
+const fade = Duration(milliseconds: 20);
+
+SoLoud.instance.setPause(handle, true, fade: fade); // fade out, then pause
+SoLoud.instance.setPause(handle, false, fade: fade); // resume and fade in
+SoLoud.instance.pauseSwitch(handle, fade: fade);
+```
+
+10 to 20 milliseconds are enough to remove the click. `fade` is off by default (`Duration.zero`).
+
+- The calls return at once. `getPause` returns the state that was asked for: `true` as soon as the pause is requested, while the sound still fades out.
+- During the fade out the sound plays on: its position moves and its filters run. It is paused when the fade ends.
+- A sound that is not heard is paused at once, as without `fade`: one that has not started yet (`playScheduled`) and one at volume 0. So is every sound while the audio device is stopped.
+- Resuming with `fade` during the fade out turns the fade back from the level it has reached: a quick pause and resume does not leave a gap. Resuming without `fade` puts the sound back at full level at once.
+- The fade is not the volume of the handle: `getVolume` still returns the volume that was set, and a `setVolume` or a `fadeVolume` during the fade changes the level of the sound, not the fade.
+- `handle` can be a voice group or the handle of a [mixing bus](/advanced/mixing_bus): a pause menu can fade everything a bus plays with one call.
+- With the render-ahead ring (`init(renderAheadFrames:)`) the fades start after the audio that is already mixed.
+
 ### Stopping Playback
 
 ```dart
 await SoLoud.instance.stop(handle);
 ```
+
+`stop` cuts the sound where it is. When the sound is playing at that moment, the cut is often heard as a click. Since 5.5.3 `fadeOut` fades the sound to silence first, and the sound stops at the end of the fade:
+
+```dart
+await SoLoud.instance.stop(
+  handle,
+  fadeOut: const Duration(milliseconds: 20),
+);
+```
+
+10 to 20 milliseconds are enough to remove the click. `fadeOut` is off by default (`Duration.zero`).
+
+- The future completes when the fade has ended and the sound is stopped. Until then the handle is valid.
+- A sound that is not heard is stopped at once, as without `fadeOut`: a paused one, one that has not started yet (`playScheduled`) and one at volume 0. So is every sound while the audio device is stopped.
+- Calling `stop` again during the fade never makes the sound last longer: without `fadeOut` it stops at once, with a shorter one it ends sooner. A stop already scheduled (`scheduleStop`, `stopScheduled`, `fadeScheduled`) is not postponed either.
+- The fade is not the volume of the handle: `getVolume` still returns the volume that was set, and a `setVolume` or a `fadeVolume` during the fade changes the level of the sound, not the fade.
+- `handle` can be a voice group: each of its voices fades or stops at once by its own state.
+- With the render-ahead ring (`init(renderAheadFrames:)`) the fade starts after the audio that is already mixed, so the sound is heard to end later than `fadeOut` by the depth of the ring.
+
+`stopAll` and `stopAudioSource` take the same `fadeOut`:
+
+```dart
+// Every sound that is playing
+SoLoud.instance.stopAll(fadeOut: const Duration(milliseconds: 20));
+
+// Every instance of one sound
+SoLoud.instance.stopAudioSource(
+  sound,
+  fadeOut: const Duration(milliseconds: 20),
+);
+```
+
+They return at once, without waiting for the fade: each sound ends, and emits its `handleIsNoMoreValid` event, when its fade is over. A sound played during the fade is not stopped. To dispose a sound that is playing without a click, see [Loading Audio](/audio/loading).
+
+For a fade-out that is meant to be heard, see `fadeVolume` with `thenStop` in [Volume & Panning](/audio/volume).
 
 A voice started with `repeatEvery` can also be told to start no further pass and let the ones that sound finish:
 
@@ -264,11 +382,35 @@ SoLoud.instance.stopRepeating(handle);
 
 ```dart
 // Seek to specific position
-SoLoud.instance.seek(handle, Duration(seconds: 5));
+await SoLoud.instance.seek(handle, const Duration(seconds: 5));
 
 // Get current position
 final position = SoLoud.instance.getPosition(handle);
 ```
+
+Since 5.5.3 `seek` returns a `Future<void>`; before, it returned nothing. Without `fade` the sound is moved before `seek` returns, as it always was, and the future does not need to be awaited. In a project that enables the `unawaited_futures` or `discarded_futures` lint, add `await` or wrap the call in `unawaited(...)`.
+
+A seek makes the sound jump from one point to another, which is often heard as a click. With `fade` the sound fades to silence, is moved, and fades back in over the same time:
+
+```dart
+await SoLoud.instance.seek(
+  handle,
+  const Duration(seconds: 30),
+  fade: const Duration(milliseconds: 20),
+);
+```
+
+10 to 20 milliseconds are enough to remove the click. `fade` is off by default (`Duration.zero`).
+
+- The future completes when the sound has been moved, after the fade out. Until then `getPosition` returns the position before the seek, still moving on.
+- Seeking again before the sound has been moved, as a slider does while it is dragged, only replaces the position. The sound is moved once, to the last one, and every future returned meanwhile completes then: no debounce is needed.
+- A sound that is not heard has nothing to fade out and is moved at once: a paused one (it fades in when it resumes), one that has not started yet (`playScheduled`) and one at volume 0. So is every sound while the audio device is stopped.
+- If the sound ends or is stopped during the fade out, it is not moved and the future completes normally.
+- With `fade`, an error of the seek itself completes the future instead of being thrown by the call, and the sound fades back in where it is. Errors known before the fade (a handle that cannot seek, a negative `fade`) are still thrown by the call.
+- A sound that is fading out to a pause (`setPause` with `fade`) is moved when it has been paused, with or without `fade`.
+- The fade is not the volume of the handle: `getVolume` and `setVolume` are not affected.
+- `handle` can be a voice group.
+- With the render-ahead ring (`init(renderAheadFrames:)`) the fades start after the audio that is already mixed.
 
 ## Looping
 
@@ -461,6 +603,8 @@ final activeVoices = SoLoud.instance.getActiveVoiceCount();
 // Check if a handle is still valid
 final isValid = SoLoud.instance.getIsValidVoiceHandle(handle);
 ```
+
+When more sounds play than the limit, after lowering it for example, only the loudest are mixed. The others are not heard and stay where they are. Since 5.5.3 a sound that gets a place in the mix again fades in over 10 ms instead of starting with a click; the moment it is left out is still a cut.
 
 ## Best Practices
 

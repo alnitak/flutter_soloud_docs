@@ -105,6 +105,34 @@ filters.echoFilter.moveTo(0);                  // echo, equalizer, limiter
 - With the render-ahead ring (`renderAheadFrames` in `init`) the audio already mixed ahead keeps the old order, so a new order is heard after the ring.
 </Info>
 
+## Turning a Filter On and Off Without a Click
+
+`activate()` and `deactivate()` switch the filter at once: what is playing jumps from the unfiltered to the filtered sound, or back, and the jump is often heard as a click. Since 5.5.3 both take a `fade`: the filter fades in, or fades out before it is removed.
+
+```dart
+final echo = SoLoud.instance.filters.echoFilter;
+
+// Fades in over 20 ms.
+echo.activate(fade: const Duration(milliseconds: 20));
+
+// Fades out, then removes the filter.
+await echo.deactivate(fade: const Duration(milliseconds: 20));
+```
+
+10 to 20 milliseconds remove the click; a longer time is a transition, like the echo of a cave that comes in over a second. `fade` is off by default (`Duration.zero`).
+
+- The fade is a crossfade between the unfiltered and the filtered sound, made sample by sample. It does not use the `wet` parameter, which keeps its value and can still be set or faded.
+- `deactivate` returns a `Future` that completes when the filter has been removed. During the fade the filter is still active: `isActive` is true and the filter keeps its `index`.
+- `activate()` during the fade out keeps the filter, with its parameter values, and fades it back in (at once without `fade`).
+- The sounds that start during the fade out of a sound's filter do not get the filter.
+- When nothing plays through the filter (a sound with no playing voice, a bus that does not play), or the audio device is stopped, there is nothing to fade and the filter is removed at once.
+- Every filter has it, custom filter slots included. A custom filter keeps its callback until it is removed.
+- With the render-ahead ring (`renderAheadFrames` in `init`) the fade starts after the audio that is already mixed.
+
+<Info>
+`deactivate` returned nothing before 5.5.3. Without `fade` the filter is removed before the method returns and the future needs no `await`. Projects that enable the `unawaited_futures` lint get a warning: add `await`, or wrap the call in `unawaited(...)`.
+</Info>
+
 ## Common Filter Examples
 
 ### Echo Effect

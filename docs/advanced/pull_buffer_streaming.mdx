@@ -66,7 +66,7 @@ No explicit end-of-stream call is needed. When the engine has received enough se
 | `sampleRate`, `channels` | Used for raw PCM only (defaults 44100 and `Channels.stereo`); ignored with `BufferType.auto`. |
 | `autoDispose` | If `true`, the source is disposed automatically when all its handles have finished playing. Default `false`. |
 | `onMoreDataIsNeeded` | Callback invoked when the engine needs more encoded data. It receives the requested byte `offset`. |
-| `onBuffering` | Optional callback called when the engine starts (`isBuffering = true`) or stops buffering, with the handle and the time in seconds. |
+| `onBuffering` | Optional callback called when the engine starts (`isBuffering = true`) or stops buffering, with the handle and the time in seconds. <br/>Since 5.5.3 the sound fades out before the stream pauses to buffer or runs out of data, and fades in when it goes on, also after a seek to a part that is not decoded yet. |
 | `onMetadata` | Optional callback for metadata discovered during decoding. |
 | `onAudioDuration` | Optional callback called once with the total audio duration in seconds, when it has been determined (also for PCM formats, Web included). |
 

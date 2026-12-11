@@ -29,6 +29,29 @@ final handle2 = SoLoud.instance.play(sound);
 await SoLoud.instance.disposeSource(sound);
 ```
 
+### Disposing a sound that is playing
+
+`disposeSource` and `disposeAllSources` stop the instances that are still playing: they are cut where they are, which is often heard as a click. Since 5.5.3 `fadeOut` fades them to silence first, and the sounds are disposed at the end of the fade:
+
+```dart
+await SoLoud.instance.disposeSource(
+  sound,
+  fadeOut: const Duration(milliseconds: 20),
+);
+
+await SoLoud.instance.disposeAllSources(
+  fadeOut: const Duration(milliseconds: 20),
+);
+```
+
+10 to 20 milliseconds are enough to remove the click. `fadeOut` is off by default (`Duration.zero`).
+
+- The future completes when the fade has ended and the sound is disposed.
+- During the fade the sound is still loaded, but it can no longer be played: `play` and the other play methods throw as they do for a disposed sound. With `disposeAllSources` that holds for every sound, and a sound loaded during the fade is disposed with the others.
+- Each instance emits its `handleIsNoMoreValid` event when its fade is over, before the `soundDisposed` event of the sound.
+- Instances that are not heard (paused, not started yet, at volume 0) have nothing to fade: with only those, and while the audio device is stopped, the sound is disposed at once.
+- The other notes about the fade of `stop` in [Playback](/audio/playback) hold here too.
+
 ### Listening for Handle Events
 
 You can listen for events related to playback handles using the `sound.soundEvents` stream. This allows you to react to changes such as when a sound finishes playing (or stopped) or is disposed.

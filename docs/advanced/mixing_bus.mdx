@@ -103,6 +103,20 @@ When you're done with a bus, dispose it to free resources:
 sfxBus.dispose();
 ```
 
+The sounds are cut where they are, which is often heard as a click. Since 5.5.3 `fadeOut` fades the output of the bus to silence first, and the bus is destroyed at the end of the fade:
+
+```dart
+await sfxBus.dispose(fadeOut: const Duration(milliseconds: 20));
+```
+
+- The bus counts as disposed from the call: during the fade its methods throw `SoLoudBusDisposedDartException`.
+- A bus that is not playing, or that is paused, is destroyed at once.
+- The other notes about the fade of `stop` in [Playback](/audio/playback) hold here too.
+
+<Info>
+Since 5.5.3 `dispose` returns a `Future<void>`. Without `fadeOut` the bus is destroyed before the call returns, so the future does not need to be awaited: with the `unawaited_futures` lint, add `await` or wrap the call in `unawaited(...)`.
+</Info>
+
 ## Dynamic Sound Routing
 
 ### Annexing Sounds
