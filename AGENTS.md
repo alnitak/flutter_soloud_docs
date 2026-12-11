@@ -3,6 +3,13 @@
 ## Docs Engine
 The documentation site is built with MDX and served via [docs.page](https://use.docs.page).
 
+## Branch Rules
+This repository is updated whenever `flutter_soloud` is changed (new features, behaviour changes, fixes that affect the documented API). The branch to update depends on the branch checked out in `flutter_soloud`:
+- `flutter_soloud` is on `main`: make the documentation changes on the `main` branch of this repository.
+- `flutter_soloud` is on any other branch (feature, fix, etc.): make the documentation changes on the `dev` branch of this repository. `dev` is the only working branch here; do not create other branches.
+
+Before editing, check the current branch of both repositories (`git branch --show-current`) and switch this repository to the right one.
+
 ## Callout Rules
 Do **NOT** use markdown-based GitHub alert blockquotes (such as `> [!NOTE]`, `> [!WARNING]`, `> [!TIP]`, `> [!IMPORTANT]`, `> [!CAUTION]`).
 Always use the native docs.page MDX Callout components as documented at [docs.page Callouts](https://use.docs.page/components/callouts):
