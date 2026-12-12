@@ -78,7 +78,7 @@ No explicit end-of-stream call is needed. When the engine has received enough se
 4. Playback starts from the beginning of the decoded window.
 5. As playback advances, the decoded audio ahead of the playhead shrinks. When it crosses the configured threshold, `onMoreDataIsNeeded` is called again.
 6. The decoded window slides forward as new chunks are added, so the playhead stays near the left edge of the buffered range.
-7. If the data does not arrive before the decoded audio runs out, the sound pauses where its audio stopped and `onBuffering` reports it. It resumes by itself once enough audio is buffered again.
+7. If the data does not arrive before the decoded audio runs out, the sound pauses where its audio stopped and `onBuffering` reports it. It resumes by itself once enough audio is buffered again. A looping sound waits the same way.
 
 ```
 Decoded circular buffer over time
@@ -118,8 +118,20 @@ This is far smaller than the 10 GB file size. The actual memory usage depends on
 - **Web browser limitation for AC-3 / E-AC-3**: AC-3 and E-AC-3 streaming is **not supported on the Web platform in any browser**. Chrome and Firefox lack Dolby licensing, and Safari's WebCodecs engine rejects raw AC-3 elementary stream frames. AC-3 and E-AC-3 streaming is supported only on native platforms (iOS, macOS native, Android, Windows, and Linux with FFmpeg). Attempting to stream AC-3 or E-AC-3 on Web returns `PlayerErrors.audioFormatNotSupported`. For cross-browser web streaming, use AAC (ADTS), Opus, MP3, FLAC, or raw PCM.
 - **Playhead at the edge of the buffer**: the current position is always near the start of the decoded window, not in the middle of a large pre-buffered region.
 - **Decoder is eager**: incoming encoded data is decoded as soon as it is supplied, not strictly at the last moment. The trigger only controls when more encoded data is requested.
-- **Single playback instance**: the pull buffer is tied to one playback voice. Create a new stream for a new voice.
+- **Single playback instance**: the pull buffer is tied to one playback voice at a time. Create a new stream for a second voice. Since 5.5.3 a stream whose sound has ended or was stopped can be played again: it starts over, and the engine asks for its data from offset `0`. To go on from the same point use `setPause` instead of `stop`, and await a `stop` with a `fadeOut` before playing the stream again.
 - **Seeking past the end**: a seek to or past the end of the audio ends the sound.
+- **Seeking without a known duration**: AAC (ADTS), AC-3, E-AC-3 and truncated Ogg files do not tell their duration. A seek past the buffered audio then requests and decodes everything up to the target, without playing it, which can take a while for a far target.
+
+## Seeking
+
+A seek inside the decoded window is immediate. A seek outside it discards the window, and the engine calls `onMoreDataIsNeeded` with the byte offset of the new position.
+
+Since 5.5.3 you can seek right after `play`, before any data has arrived: there is no need to wait for `onAudioDuration`. `getPosition` returns the new position at once and the sound waits there, silent, until its data arrives; `onBuffering` reports the wait. Meanwhile the engine requests offset `0`, and the end of the file for Ogg, to learn the format and the duration.
+
+```dart
+final handle = SoLoud.instance.play(source);
+await SoLoud.instance.seek(handle, const Duration(minutes: 2));
+```
 
 ## Example
 
@@ -132,4 +144,5 @@ See `example/lib/pull_buffer/file_stream.dart` for a complete example that strea
 - Keep chunk sizes reasonable. Very large chunks can hide the pull-buffer behavior and cause long decoding pauses; very small chunks can cause frequent callbacks.
 - Handle errors in `addPullBufferDataStream` and stop adding data if the stream becomes invalid.
 - Pass the `offset` received in `onMoreDataIsNeeded` to `addPullBufferDataStream`, also when it is `0`. After quick seeks, the answers to earlier requests can still arrive: the engine drops them, and only the data of the latest request plays. No extra bookkeeping is needed in Dart for this.
+- Answer every request, also for an offset you have already sent. The engine does not keep the data it has played: it asks for it again after a seek back, when a looping sound starts again and when the sound is played again after its end or after a `stop`.
 - The stream ends automatically once the sequential data reaches `audioSizeBytes`; no explicit end-of-stream call is required.
