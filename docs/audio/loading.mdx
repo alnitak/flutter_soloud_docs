@@ -66,6 +66,7 @@ Each `event` is a record containing the following:
 - `SoundEventType` – the type of event (see below)
 - `AudioSource` – the source associated with the event
 - `SoundHandle` – the handle for the specific playback instance
+- `Duration` – the `position` at which the instance ended (since 5.5.3)
 
 The `SoundEventType` enum includes:
 ```dart
@@ -78,6 +79,18 @@ enum SoundEventType {
   soundDisposed,
 }
 ```
+
+`getPosition` returns zero for a handle that has ended, so use the `position` of the `handleIsNoMoreValid` event to leave a seek bar where the sound ended. It is the length of the sound if it played to its end, otherwise the point where it was stopped:
+
+```dart
+sound.soundEvents.listen((event) {
+  if (event.event == SoundEventType.handleIsNoMoreValid) {
+    setState(() => seekBarPosition = event.position);
+  }
+});
+```
+
+With `soundDisposed` there is no valid handle, and `position` is `Duration.zero`.
 
 
 ### Listen for all handles to finish and cleanup
