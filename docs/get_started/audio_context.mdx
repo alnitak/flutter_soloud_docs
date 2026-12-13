@@ -140,6 +140,40 @@ await SoLoud.instance.changeDevice(newDevice: devices[1]);
 On the web only the default output device is returned.
 </Info>
 
+### The Sample Rate of the Output Device
+
+The engine mixes at the `sampleRate` given to `init()`. When the output device works at another rate, everything the engine plays is converted to it, which costs some CPU and a little of the sound's quality. `getPlaybackDeviceSampleRate()` gives the rate the device works at now, and can be called before `init()` to initialize the engine at that rate:
+
+```dart
+final deviceRate = SoLoud.instance.getPlaybackDeviceSampleRate();
+await SoLoud.instance.init(
+  sampleRate: deviceRate == 48000 ? 48000 : 44100,
+);
+```
+
+Without an argument it is the rate of the system default output device. Pass one of the devices of `listPlaybackDevices()` to ask for another:
+
+```dart
+final devices = SoLoud.instance.listPlaybackDevices();
+final rate = SoLoud.instance.getPlaybackDeviceSampleRate(device: devices[1]);
+```
+
+Devices differ, also on the same machine: the speakers of a Mac can work at 44100 Hz while a monitor connected to it works at 48000 Hz.
+
+<Warning>
+Choose among the rates the app is made for, as in the example above, rather than passing on whatever the device reports:
+
+- A device can work at 96000 or 192000 Hz. An engine at that rate mixes two or four times the samples, and the same `bufferSize` lasts half or a quarter of the time.
+- A sound whose rate is not the engine's is resampled while it plays, one voice at a time. With sounds made at 44100 Hz, an engine at 48000 Hz moves the conversion from the output to every voice.
+- The rate of the device can change later, when the output moves to another device or the user changes it in the system settings. The engine keeps the rate it was initialized with and converts again.
+</Warning>
+
+The result is `null` when the device is not found and where the system opens the device at whatever rate is asked for: on Linux with ALSA, and on Android 10 and older.
+
+<Info>
+On Android and on the web the rate is read by opening an output for a moment, so call `getPlaybackDeviceSampleRate()` once, not repeatedly.
+</Info>
+
 ### Automatic Device Start Failures
 
 `play()`, `play3d()`, `setPause()`, `pauseSwitch()`, `speechText()`, `playClocked()`, `play3dClocked()` and `playScheduled()` request the output-device start on a background scheduler instead of blocking for it. This keeps them synchronous and non-blocking, but it also means they **cannot throw** when that start fails — they return before it has been attempted. `SoLoudAudioDeviceFailedToStartCppException` is therefore no longer thrown by these methods.
