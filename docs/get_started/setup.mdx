@@ -150,7 +150,7 @@ void main() async {
 ```
 
 <Info>
-- **`sampleRate`**: The rate the engine mixes at. When the output device works at another rate the output is converted to it: `getPlaybackDeviceSampleRate()` tells the rate of the device before `init()`. See [The Sample Rate of the Output Device](/get_started/audio_context#the-sample-rate-of-the-output-device). Defaults to 44100.
+- **`sampleRate`**: The rate the engine mixes at. When the output device works at another rate the output is converted to it: `await getPlaybackDeviceSampleRate()` tells the rate of the device before `init()`. See [The Sample Rate of the Output Device](/get_started/audio_context#the-sample-rate-of-the-output-device). Defaults to 44100.
 - **`bufferSize`**: The mixing buffer quantum. The smaller the buffer size, the lower the latency, but smaller buffers leave less CPU headroom for audio DSP/filters. Defaults to 2048.
 - **`renderAheadFrames` / `devicePeriodFrames`**: When `renderAheadFrames > 0` on native platforms, the engine enables the experimental render-ahead ring, which decouples the hardware device period from the mixing buffer size to deliver ultra-low reactive playback latency. See [Playback Controls](/audio/playback#render-ahead-ring-native-only).
 - **`lowLatency`**: Configures native low-latency output modes where available.

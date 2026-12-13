@@ -145,7 +145,7 @@ On the web only the default output device is returned.
 The engine mixes at the `sampleRate` given to `init()`. When the output device works at another rate, everything the engine plays is converted to it, which costs some CPU and a little of the sound's quality. `getPlaybackDeviceSampleRate()` gives the rate the device works at now, and can be called before `init()` to initialize the engine at that rate:
 
 ```dart
-final deviceRate = SoLoud.instance.getPlaybackDeviceSampleRate();
+final deviceRate = await SoLoud.instance.getPlaybackDeviceSampleRate();
 await SoLoud.instance.init(
   sampleRate: deviceRate == 48000 ? 48000 : 44100,
 );
@@ -155,10 +155,12 @@ Without an argument it is the rate of the system default output device. Pass one
 
 ```dart
 final devices = SoLoud.instance.listPlaybackDevices();
-final rate = SoLoud.instance.getPlaybackDeviceSampleRate(device: devices[1]);
+final rate = await SoLoud.instance.getPlaybackDeviceSampleRate(
+  device: devices[1],
+);
 ```
 
-Devices differ, also on the same machine: the speakers of a Mac can work at 44100 Hz while a monitor connected to it works at 48000 Hz.
+Devices differ, also on the same machine: the speakers of a Mac can work at 44100 Hz while a monitor connected to it works at 48000 Hz. The speaker of an iPhone 16 works at 48000 Hz and stays there when the engine is initialized at 44100 Hz, so an engine at the default rate is converted on it.
 
 <Warning>
 Choose among the rates the app is made for, as in the example above, rather than passing on whatever the device reports:
@@ -171,7 +173,7 @@ Choose among the rates the app is made for, as in the example above, rather than
 The result is `null` when the device is not found and where the system opens the device at whatever rate is asked for: on Linux with ALSA, and on Android 10 and older.
 
 <Info>
-On Android and on the web the rate is read by opening an output for a moment, so call `getPlaybackDeviceSampleRate()` once, not repeatedly.
+On Android and on the web the rate is read by opening an output for a moment, so call `getPlaybackDeviceSampleRate()` once, not repeatedly. On Android that takes more than 100 milliseconds (60 to 190 on a Galaxy S22 Ultra, up to 500 for a device taken from the list), which is why the call runs off the UI thread on the native platforms and returns a `Future`.
 </Info>
 
 ### Automatic Device Start Failures
