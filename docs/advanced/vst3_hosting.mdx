@@ -17,7 +17,7 @@ With VST3 hosting enabled on **macOS**, **Windows**, and **Linux**, your Flutter
 <Warning>
 **Desktop-Only & Opt-In Licensing:**
 - **Platform Support:** VST3 hosting is supported exclusively on **macOS** (`x86_64` + `arm64` Universal), **Windows** (`x64` + `arm64`), and **Linux** (`x64` + `arm64`). On Android, iOS, and Web, `Vst3Host().isSupported` returns `false`.
-- **Licensing:** By default (`enable_vst3: false`), `flutter_soloud` contains only code under permissive licenses (**MIT, zlib, BSD and Apache 2.0**, see [License](/get_started/license)) and does not download or link any Steinberg code. Setting `enable_vst3: true` downloads and links the prebuilt **Steinberg VST3 Hosting SDK** from [`flutter_soloud_prebuilds`](https://github.com/alnitak/flutter_soloud_prebuilds), which is dual-licensed by Steinberg under the **Steinberg VST3 License** (proprietary) or **GPLv3**. Ensure your application complies with Steinberg's VST3 licensing terms when distributing builds with `enable_vst3: true`.
+- **Licensing:** By default (`enable_vst3: false`), `flutter_soloud` contains only code under permissive licenses (**MIT, zlib, BSD and Apache 2.0**, see [License](/get_started/license)) and does not download or link any Steinberg code. Setting `enable_vst3: true` downloads and links the prebuilt **Steinberg VST3 Hosting SDK** from [`flutter_soloud_prebuilds`](https://github.com/alnitak/flutter_soloud_prebuilds), which is under the **MIT License**. If your app shows the VST name or logo, it must follow Steinberg's [VST usage guidelines](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST+3+Licensing/Index.html).
 </Warning>
 
 ---
