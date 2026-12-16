@@ -38,7 +38,7 @@ For detailed information about SoLoud's license, visit [SoLoud Legal Information
 Some modules include their own licenses:
 - OGG/Opus/Vorbis/FLAC support: BSD-style license
 - Pitch shift filter: [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) and Signalsmith Linear, MIT License; [PFFFT](https://bitbucket.org/jpommier/pffft), FFTPACK license (BSD-style)
-- Speed without a change of pitch (`setPreservePitch`): a modified version of [Sonic](https://github.com/waywardgeek/sonic), Apache License 2.0. Apache 2.0 code cannot go into an app distributed under GPL 2.0 only.
+- Speed without a change of pitch (`setPreservePitch`): a modified version of [Sonic](https://github.com/waywardgeek/sonic), Apache License 2.0. It is in every build, so the plugin cannot go into an app distributed under GPL 2.0 only, even one that never calls `setPreservePitch`.
 - **Desktop VST3 Plugin Hosting (Opt-In, `enable_vst3: true`)**: Disabled by default (`enable_vst3: false`). When explicitly enabled on macOS, Windows, or Linux, the build hook downloads and links the prebuilt **Steinberg VST3 Hosting SDK**, which is dual-licensed by Steinberg Media Technologies GmbH under the **Steinberg VST3 License** (proprietary) or **GPLv3**.
 
 <Info>
