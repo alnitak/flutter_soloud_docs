@@ -39,7 +39,7 @@ Some modules include their own licenses:
 - OGG/Opus/Vorbis/FLAC support: BSD-style license
 - Audio output and the WAV, MP3 and FLAC decoders: [miniaudio](https://miniaud.io) and [dr_libs](https://github.com/mackron/dr_libs), public domain or MIT No Attribution
 - Pitch shift filter and the music mode of `setPreservePitch`: [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch) and Signalsmith Linear, MIT License; [PFFFT](https://bitbucket.org/jpommier/pffft), FFTPACK license (BSD-style)
-- Speed without a change of pitch (`setPreservePitch`): a modified version of [Sonic](https://github.com/waywardgeek/sonic), Apache License 2.0. It is in every build, so the plugin cannot go into an app distributed under GPL 2.0 only, even one that never calls `setPreservePitch`.
+- The speech mode of `setPreservePitch`: a modified version of [Sonic](https://github.com/waywardgeek/sonic), Apache License 2.0. It is in every build, so the plugin cannot go into an app distributed under GPL 2.0 only, even one that never calls `setPreservePitch`.
 - **Desktop VST3 Plugin Hosting (Opt-In, `enable_vst3: true`)**: Disabled by default (`enable_vst3: false`). When explicitly enabled on macOS, Windows, or Linux, the build hook downloads and links the prebuilt **Steinberg VST3 Hosting SDK**, which Steinberg Media Technologies GmbH releases under the **MIT License**.
 
 <Info>
