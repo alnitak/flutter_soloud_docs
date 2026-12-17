@@ -81,6 +81,7 @@ SoundHandle playClocked(
   int? loopingStartOffsetAt,
   int? loopingEndOffsetAt,
   Duration? repeatEvery,
+  PreservePitchMode? preservePitch,
 });
 ```
 
@@ -184,6 +185,7 @@ SoundHandle playScheduled(
   int? loopingStartOffsetAt,
   int? loopingEndOffsetAt,
   Duration? repeatEvery,
+  PreservePitchMode? preservePitch,
 });
 
 // Stop or fade a sound at an absolute engine time. Both are
@@ -284,7 +286,7 @@ SoLoud.instance.stopRepeating(burst);
 - A pass does not cut the ones that still sound: a sound longer than the period overlaps itself, up to 256 passes at once.
 - The whole repetition is **one voice** with one `SoundHandle`. `setPause`, `setVolume`, `setPan`, the faders and the 3D setters act on all of it, and it counts as one active voice. Every pass has the same volume, pitch and position.
 - It does not end by itself. `stop(handle)` cuts every pass at once. `stopRepeating(handle)` starts no further pass and lets the ones that sound play to their end; the voice then ends by itself. With `playScheduled`, `duration` stops the whole repetition at `atTime + duration`.
-- The period is measured at the speed the voice starts with (`scale`). Changing the speed afterwards, with `setRelativePlaySpeed` or by the Doppler shift of a 3D voice, changes the cadence together with the pitch. To change the cadence, call `stopRepeating` and start a new repetition.
+- The period is measured at the speed the voice starts with (`scale`). Changing the speed afterwards, with `setRelativePlaySpeed` or by the Doppler shift of a 3D voice, changes the cadence together with the pitch; on a voice that keeps its pitch (see [Speed without a change of pitch](#speed-without-a-change-of-pitch)), `setRelativePlaySpeed` changes the cadence and how long each pass lasts, but not the pitch. To change the cadence, call `stopRepeating` and start a new repetition.
 
 <Info>
 Only a sound held decoded in memory can repeat: one loaded with `LoadMode.memory` (the default), or a buffer stream with `BufferingType.preserved` after `setDataIsEnded`. A `LoadMode.disk` stream, a buffer stream that still receives data and a waveform throw `SoLoudNotImplementedException`. `repeatEvery` cannot be combined with `looping`.
@@ -527,28 +529,34 @@ final speed = SoLoud.instance.getRelativePlaySpeed(handle);
 
 ### Speed without a change of pitch
 
-By default the speed changes the pitch too, as a tape played faster. Turn on `setPreservePitch` and the speed changes only how fast the sound plays: at 2.0 it plays twice as fast, at the same pitch. The default mode is made for speech (podcasts, audiobooks, lessons, voice messages); for music pass `mode: PreservePitchMode.music`.
+By default the speed changes the pitch too, as a tape played faster. Give the play a `preservePitch` mode and the speed changes only how fast the sound plays: at 2.0 it plays twice as fast, at the same pitch. `PreservePitchMode.speech` is made for speech (podcasts, audiobooks, lessons, voice messages), `PreservePitchMode.music` for music. On a sound that already plays, `setPreservePitch` turns it on and off.
 
 ```dart
-final handle = SoLoud.instance.play(podcast, paused: true);
-SoLoud.instance.setPreservePitch(handle, true);
-SoLoud.instance.setRelativePlaySpeed(handle, 1.5);
-SoLoud.instance.setPause(handle, false);
+final handle = SoLoud.instance.play(
+  podcast,
+  scale: 1.5,
+  preservePitch: PreservePitchMode.speech,
+);
 
 // A song:
-SoLoud.instance.setPreservePitch(songHandle, true, mode: PreservePitchMode.music);
+SoLoud.instance.play(song, scale: 0.8, preservePitch: PreservePitchMode.music);
+
+// A sound that already plays:
+SoLoud.instance.setPreservePitch(handle, true, mode: PreservePitchMode.music);
+SoLoud.instance.setRelativePlaySpeed(handle, 1.25);
 ```
 
+- `play`, `playClocked`, `playScheduled`, their 3D versions and the plays of a bus take `preservePitch`. The sound keeps its pitch from its first sample, also when it is scheduled or starts in audio the render-ahead ring has already mixed. Without it (`null`, the default) the speed changes the pitch as before.
 - It applies to `setRelativePlaySpeed`, `fadeRelativePlaySpeed`, `oscillateRelativePlaySpeed` and the `scale` of the `play*` methods. `getPosition`, scheduled stops and loops work as without it, within the precision below. The Doppler effect of 3D sounds still changes the pitch. At speed 1 the sound plays as it is (with the music mode within rounding, and its end fades out over 5 ms).
 - It can be turned on and off while the sound plays, without a gap, and the mode can change: from speech to music without a gap, from music to speech with a dip of about 10 ms. `getPreservePitch(handle)` tells whether it is on.
 - **The speech mode** uses a modified version of [Sonic](https://github.com/waywardgeek/sonic) and costs little CPU. With music, above about 2x, short sounds such as clicks and drum hits can be skipped and chords are less clean: use the music mode there. Its speeds go up to the sound's sample rate / 400 (110x at 44.1 kHz, 120x at 48 kHz, 20x at 8 kHz) and down to the inverse; past these it plays at the limit, while `getPosition` goes on at the speed set.
-- **The music mode** uses [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), keeps chords, instruments and high notes clean, and costs more CPU and memory. For a stereo sound at 48 kHz it takes about 5% of a core of a 2018 mid-range Android phone (Xiaomi Mi Max 3) and 0.6% of an iPhone 16, at any speed; the speech mode takes 0.3–1% and 0.05–0.2%. Each time it starts (when the sound starts, after a seek, when it is turned on or comes from the speech mode, after a stream has run out of data) the next 60 ms of the sound play at speed 1, and a change of speed is heard 60 to 85 ms later (more below 44.1 kHz): `getPosition` follows what is heard. A sound ends 60 ms × (1 − 1 / speed) later: 30 ms later at 2x, 60 ms earlier at 0.5x. Below 0.5x tones blur a little, as in a chorus; above 4x short sounds such as drum hits can be lost. Above 64x it plays at 64x, and below 1/64x at 1/64x, while `getPosition` goes on at the speed set.
-- Do not use it together with the `timeStretch` of the pitch shift filter (see [Filters](/advanced/filters)) on the same sound: with `setPreservePitch` on, `timeStretch` moves the pitch, an octave down at 2x.
-- It has no effect on the handle of a bus, on realtime streams, on custom audio sources and on sounds below 8 kHz or above 192 kHz. There the speed changes the pitch as before, `getPreservePitch` returns `false` and a warning goes to the log.
-- Streams need about 31 ms more data ahead; with the music mode about 140 ms, 170 ms at 4x and above (at 44.1 or 48 kHz; more at lower rates, up to 380 ms at 8 kHz). With `BufferType.auto` the switch takes effect once the format of the data is known. The music mode needs that format when it is turned on: turned on before the stream has decoded its first data, it stretches with the speech mode until it is turned on again.
-- With the speech mode the end of the sound can come up to 15 ms early or late, and a sound repeated with `repeatEvery` can start up to 15 ms off, without adding up: leave it off for a metronome. After a loop restarts, and in a buffer stream that keeps its data (`BufferingType.preserved`) or repeats, `getPosition` can be up to about 31 ms of the sound further ahead of what is heard than without it; with the music mode up to about 160 ms at 1x, 240 ms at 2x, 0.4 s at 4x and 0.75 s at 8x (at 44.1 or 48 kHz).
-- Each sound gets its own buffers while it plays: about 60 KB for a stereo sound at 48 kHz, 450 KB for a stream with `BufferType.auto`, and 1.2 MB more with the music mode (1.5 MB with the render-ahead ring). With the render-ahead ring the music mode also needs copies of its state for the points the ring can go back to: `renderAheadFrames / bufferSize` (rounded up) + 6 of them for each sound that has it, at least 10, of about 520 KB each for a stereo sound at 48 kHz. They are made when it is turned on, and kept after the sound ends for the next sounds of the same format. A later call to `setPreservePitch` that turns it on frees those no sound needs any more, and `deinit` frees them all. There is room for 1024 of them, all sounds together: past that, `setPreservePitch` throws `SoLoudOutOfMemoryException`.
-- With the render-ahead ring, the switch and a change of mode take effect after the audio that is already mixed.
+- **The music mode** uses [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), keeps chords, instruments and high notes clean, and costs more CPU and memory. For a stereo sound at 48 kHz it takes about 5% of a core of a 2018 mid-range Android phone (Xiaomi Mi Max 3) and 0.6% of an iPhone 16, at any speed; the speech mode takes 0.3–1% and 0.05–0.2%. Each time it starts (when the sound starts, after a seek, when it is turned on or comes from the speech mode, after a stream has run out of data) the next 60 ms of the sound play at speed 1, and a change of speed is heard 60 to 85 ms later (more below 44.1 kHz): `getPosition` follows what is heard. A sound ends 60 ms × (1 − 1 / speed) later: 30 ms later at 2x, 60 ms earlier at 0.5x; with `repeatEvery`, every pass after the first comes as much later, or by less if it starts within the first 60 ms of the sound (possible when `repeatEvery` × speed is under 60 ms). Below 0.5x tones blur a little, as in a chorus; above 4x short sounds such as drum hits can be lost. Above 64x it plays at 64x, and below 1/64x at 1/64x, while `getPosition` goes on at the speed set.
+- Do not use it together with the `timeStretch` of the pitch shift filter (see [Filters](/advanced/filters)) on the same sound: on a sound that keeps its pitch, `timeStretch` moves the pitch, an octave down at 2x.
+- It has no effect on the handle of a bus, on realtime streams, on custom audio sources and on sounds below 8 kHz or above 192 kHz. There the speed changes the pitch as before, `getPreservePitch` returns `false` and a warning goes to the log. A play with `preservePitch` of such a sound plays as without it. A stream with `BufferType.auto` gets no warning (see below).
+- Streams need about 31 ms more data ahead; with the music mode about 140 ms, 170 ms at 4x and above (at 44.1 or 48 kHz; more at lower rates, up to 380 ms at 8 kHz). With `BufferType.auto` the switch takes effect once the format of the data is known, and has no effect if that format is below 8 kHz or above 192 kHz: then without a warning, and `getPreservePitch` returns `true` until the sound starts to play its data. On the web a sound loaded with `LoadMode.memory` (the default) plays from such a stream, unless it is M4A, MP4 or AAC. The music mode needs that format when it is turned on: turned on before the stream has decoded its first data, it stretches with the speech mode until it is turned on again.
+- With the speech mode the end of the sound can come up to 15 ms early or late, and a sound repeated with `repeatEvery` can start up to 15 ms off, without adding up; with the music mode the passes come later by the amount above: leave it off for a metronome. After a loop restarts, and in a buffer stream that keeps its data (`BufferingType.preserved`) or repeats, `getPosition` can be up to about 31 ms of the sound further ahead of what is heard than without it; with the music mode up to about 160 ms at 1x, 240 ms at 2x, 0.4 s at 4x and 0.75 s at 8x (at 44.1 or 48 kHz).
+- Each sound gets its own buffers while it plays: about 60 KB for a stereo sound at 48 kHz, 450 KB for a stream with `BufferType.auto`, and 1.2 MB more with the music mode (1.5 MB with the render-ahead ring). With the render-ahead ring the music mode also needs copies of its state for the points the ring can go back to: `renderAheadFrames / bufferSize` (rounded up) + 6 of them for each sound that has it, at least 10, of about 520 KB each for a stereo sound at 48 kHz. They are made when it is turned on, and kept after the sound ends for the next sounds of the same format. A later call to `setPreservePitch` that turns it on frees those no sound needs any more, and `deinit` frees them all. There is room for 1024 of them, all sounds together: past that, `setPreservePitch` throws `SoLoudOutOfMemoryException`, and so does a play with `preservePitch`, which then plays nothing.
+- With the render-ahead ring, `setPreservePitch` and a change of mode take effect after the audio that is already mixed. The `preservePitch` of a play takes effect from the first sample.
 
 ## Render-Ahead Ring (Native Only)
 

@@ -60,6 +60,10 @@ SoLoud.instance.stopRepeating(burst);
 
 A Doppler shift changes the cadence together with the pitch, as it would for a real moving source. See [Repeating a sound](/audio/playback#repeating-a-sound-repeatevery) for the details and the limits.
 
+### Speed without a change of pitch
+
+`play3d`, `play3dClocked` and `play3dScheduled` take `preservePitch`, as their 2D versions do: the sound keeps its pitch from its first sample, and the speed set with `scale` changes only how fast it plays. The Doppler effect still changes the pitch. See [Speed without a change of pitch](/audio/playback#speed-without-a-change-of-pitch).
+
 ## Listener Control
 
 Configure the audio listener (usually your game's camera or player):
