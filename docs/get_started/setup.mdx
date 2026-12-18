@@ -1,19 +1,46 @@
 ---
 title: Installation
-description: Learn how to set up flutter_soloud in your project
+description: Add flutter_soloud to your app and set up each platform
 ---
+
+## Add the Package
+
+Add `flutter_soloud` to the dependencies of your app:
+
+```bash
+flutter pub add flutter_soloud
+```
+
+The native code of the plugin is compiled when you build the app: see [Native Build System](#native-build-system).
 
 ## Platform Setup
 
-### Web Platform
+Android, iOS, macOS and Windows need no setup. The web needs one line in `web/index.html`, and Linux needs an audio library of the system.
 
-To add the plugin to a web app, add the following line to the `<body>` section of `web/index.html`:
-```html
-<script src="assets/packages/flutter_soloud/web/init_soloud.js" defer></script>
-```
-This script automatically picks the best WASM build for the current page (see below). The old two-tag form that also loads `libflutter_soloud_plugin.js` explicitly is still supported, but no longer needed. See the [Web Platform Guide](/get_started/web_notes) for details.
+<Tabs groupId="platform">
+<TabItem label="Android" value="android">
 
-### Linux Setup
+No setup is required. The minimum version is Android API level 21.
+
+</TabItem>
+<TabItem label="iOS and macOS" value="apple">
+
+Native assets are compiled and bundled seamlessly whether your Flutter app uses CocoaPods or Swift Package Manager (SPM). No CMake installation is required.
+
+When building release archives (IPA/app) with **Swift Package Manager** (SPM), if you encounter symbol stripping warnings, you can adjust:
+1. Open your project in Xcode
+2. Navigate to Target Runner > Build Settings > Strip Style
+3. Set to "Non-Global Symbols"
+
+The minimum versions are iOS 13.0 and macOS 10.15.
+
+</TabItem>
+<TabItem label="Windows" value="windows">
+
+No setup is required for an app created with Flutter 3.16 or later. For an older app, see [Apps Created Before Flutter 3.16](#apps-created-before-flutter-316).
+
+</TabItem>
+<TabItem label="Linux" value="linux">
 
 Linux distributions require an audio server or library (ALSA, PulseAudio, or PipeWire/JACK) for audio playback. The underlying audio engine (`miniaudio`) dynamically loads these libraries at runtime (`libasound.so.2`, `libpulse.so`, `libjack.so`), so no extra development packages or compile-time headers are required to build `flutter_soloud`.
 
@@ -33,76 +60,26 @@ sudo dnf install alsa-lib pulseaudio-libs
 sudo zypper install libasound2 libpulse0
 ```
 
-#### Audio Backend Selection
+After that:
 
-On Linux, `flutter_soloud` supports ALSA, PulseAudio, and JACK backends. By default, it uses `LinuxAudioBackend.auto` which checks and prioritizes **ALSA first**, then PulseAudio, then JACK.
+- [Linux](/platforms/linux) covers the choice of the audio backend, FFmpeg for the M4A, MP4, AAC, AC-3 and E-AC-3 formats, and the editor windows of VST3 plugins.
+- An app created before Flutter 3.16 needs one more step: see [Apps Created Before Flutter 3.16](#apps-created-before-flutter-316).
 
-You can specify a preferred backend during initialization:
+</TabItem>
+<TabItem label="Web" value="web">
 
-```dart
-await SoLoud.instance.init(
-  linuxAudioBackend: LinuxAudioBackend.pulseAudio, // auto, alsa, pulseAudio, jack
-);
+To add the plugin to a web app, add the following line to the `<body>` section of `web/index.html`:
+```html
+<script src="assets/packages/flutter_soloud/web/init_soloud.js" defer></script>
 ```
+This script automatically picks the best WASM build for the current page (see below). The old two-tag form that also loads `libflutter_soloud_plugin.js` explicitly is still supported, but no longer needed. See the [Web Platform Guide](/platforms/web) for details.
 
-Or switch the backend dynamically at runtime:
+</TabItem>
+</Tabs>
 
-```dart
-await SoLoud.instance.setLinuxAudioBackend(LinuxAudioBackend.pulseAudio);
-```
+## Apps Created Before Flutter 3.16
 
-If the switch fails (for example JACK with no server running), `setLinuxAudioBackend()` throws and the engine keeps playing on the previous backend. If the PulseAudio server goes away, the device state changes to `stopped`; call `startAudioDevice()` to reopen the device once the server is back.
-
-#### Extended Audio Formats on Linux (M4A, MP4, AAC, AC-3, E-AC-3)
-
-While core audio formats (MP3, WAV, FLAC, and OGG Opus/Vorbis/FLAC) are decoded by built-in and bundled libraries, extended OS-native formats on Linux (**M4A**, **MP4 audio tracks**, **AAC**, **AC-3**, and **E-AC-3**) rely on **FFmpeg** shared libraries (`libavcodec` and `libavformat`).
-
-The native engine dynamically loads these shared libraries at runtime using `dlopen` (FFmpeg 4.4 to 8 are supported, `libavcodec.so.58` through `libavcodec.so.62`), so no development headers or compile-time dependencies are required to build your app.
-
-To enable playback and streaming of these formats on Linux, ensure FFmpeg runtime libraries are installed on the user's system:
-
-```bash
-# Debian / Ubuntu / Linux Mint
-sudo apt install ffmpeg libavcodec-extra
-
-# Arch Linux / Manjaro
-sudo pacman -S ffmpeg
-
-# Fedora
-sudo dnf install ffmpeg-free # or ffmpeg from RPM Fusion
-
-# OpenSUSE
-sudo zypper install ffmpeg
-```
-
-<Info>
-If FFmpeg libraries are not installed on a Linux host, core formats (MP3, WAV, FLAC, OGG) continue to play normally. Loading M4A/MP4/AAC/AC-3/E-AC-3 files (or streaming AAC/AC-3/E-AC-3) without FFmpeg throws `SoLoudAudioFormatNotSupportedCppException`.
-</Info>
-
-#### VST3 Plugin Hosting on Linux (X11 & `GDK_BACKEND`)
-
-When using desktop [VST3 Plugin Hosting](/advanced/vst3_hosting) on Linux, note that VST3 plugin editor GUIs standardly use the X11 backend. On Linux desktop sessions running Wayland, launch your Flutter application with the `GDK_BACKEND=x11` environment variable so native plugin editor windows can attach and be displayed:
-
-```bash
-GDK_BACKEND=x11 flutter run -d linux
-```
-
-### Native Build System
-
-Native C/C++ engine sources and Xiph audio codecs (Ogg, Vorbis, Opus, FLAC) are compiled automatically using [Dart build hooks](https://dart.dev/tools/hooks). By default, prebuilt Xiph libraries are downloaded and linked automatically without manual setup.
-
-To use system-installed libraries (`apt`, `brew`, `vcpkg`, or Windows downloads) or build without Xiph to minimize binary size, see the [Xiph Libraries & Codecs Guide](/get_started/xiph_libs) and [Without Xiph libs](/get_started/no_xiph_libs).
-
-### iOS and macOS
-
-Native assets are compiled and bundled seamlessly whether your Flutter app uses CocoaPods or Swift Package Manager (SPM). No CMake installation is required.
-
-⚠️ When building release archives (IPA/app) with **Swift Package Manager** (SPM), if you encounter symbol stripping warnings, you can adjust:
-1. Open your project in Xcode
-2. Navigate to Target Runner > Build Settings > Strip Style
-3. Set to "Non-Global Symbols"
-
-### Windows & Linux Setup (Pre-Flutter 3.16 apps)
+This applies to Windows and Linux apps only.
 
 If your Flutter application was created prior to Flutter 3.16, make sure your `windows/CMakeLists.txt` (and/or `linux/CMakeLists.txt`) contains the native assets installation step under the `=== Installation ===` section:
 
@@ -113,6 +90,12 @@ install(DIRECTORY "${NATIVE_ASSETS_DIR}"
    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
    COMPONENT Runtime)
 ```
+
+## Native Build System
+
+Native C/C++ engine sources and Xiph audio codecs (Ogg, Vorbis, Opus, FLAC) are compiled automatically using [Dart build hooks](https://dart.dev/tools/hooks). By default, prebuilt Xiph libraries are downloaded and linked automatically without manual setup.
+
+To use system-installed libraries (`apt`, `brew`, `vcpkg`, or Windows downloads) or build without Xiph to minimize binary size, see the [Xiph Libraries & Codecs Guide](/platforms/xiph_libs) and [Without Xiph libs](/platforms/no_xiph_libs).
 
 ## AI Agent Skills
 
@@ -130,37 +113,6 @@ To check whether newer skill versions are available without writing any files:
 dart run flutter_soloud:skills --check
 ```
 
-## Basic Usage
+## Next Step
 
-Initialize SoLoud in your app:
-
-```dart
-void main() async {
-  await SoLoud.instance.init(
-    sampleRate: 44100,          // Sample rate (default 44100)
-    bufferSize: 2048,           // Mix buffer size affects latency/stability
-    channels: Channels.stereo,  // Output channels
-    lowLatency: true,           // Native low latency mode
-    devicePeriodFrames: 512,    // Hardware device period (used with renderAheadFrames)
-    renderAheadFrames: 0,       // Render-ahead ring depth (native only, default 0/disabled)
-  );
-  
-  runApp(const MyApp());
-}
-```
-
-<Info>
-- **`sampleRate`**: The rate the engine mixes at. When the output device works at another rate the output is converted to it: `await getPlaybackDeviceSampleRate()` tells the rate of the device before `init()`. See [The Sample Rate of the Output Device](/get_started/audio_context#the-sample-rate-of-the-output-device). Defaults to 44100.
-- **`bufferSize`**: The mixing buffer quantum. The smaller the buffer size, the lower the latency, but smaller buffers leave less CPU headroom for audio DSP/filters. Defaults to 2048.
-- **`renderAheadFrames` / `devicePeriodFrames`**: When `renderAheadFrames > 0` on native platforms, the engine enables the experimental render-ahead ring, which decouples the hardware device period from the mixing buffer size to deliver ultra-low reactive playback latency. See [Playback Controls](/audio/playback#render-ahead-ring-native-only).
-- **`lowLatency`**: Configures native low-latency output modes where available.
-</Info>
-
-## Best Practices
-
-- Initialize SoLoud early in your app lifecycle
-- Handle initialization errors appropriately
-- Configure buffer size and render-ahead based on your latency and app needs
-- Clean up resources when your app closes
-
-
+Go to [Your First Sound](/get_started/quickstart) to initialize the engine and play a sound.

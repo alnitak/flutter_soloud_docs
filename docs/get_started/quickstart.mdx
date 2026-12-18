@@ -1,0 +1,115 @@
+---
+title: Your First Sound
+description: Initialize the engine, load a sound, play it and release it
+---
+
+This page takes you from an installed plugin to a sound that plays. If you have not added the plugin to your app yet, start from [Installation](/get_started/setup).
+
+Every call goes through one object, `SoLoud.instance`. Four calls make a sound:
+
+```dart
+import 'package:flutter_soloud/flutter_soloud.dart';
+
+// 1. Start the engine, once.
+await SoLoud.instance.init();
+
+// 2. Load a sound. It can be played as many times as you need.
+final sound = await SoLoud.instance.loadAsset('assets/your-audio-file.mp3');
+
+// 3. Play it. The handle identifies this playing instance.
+final handle = SoLoud.instance.play(sound);
+
+// 4. Dispose the sound when it's no longer needed.
+await SoLoud.instance.disposeSource(sound);
+```
+
+The sections below explain each call. [Core Concepts](/get_started/concepts) explains the objects they return.
+
+## Initialize the Engine
+
+Initialize SoLoud in your app:
+
+```dart
+void main() async {
+  await SoLoud.instance.init(
+    sampleRate: 44100,          // Sample rate (default 44100)
+    bufferSize: 2048,           // Mix buffer size affects latency/stability
+    channels: Channels.stereo,  // Output channels
+    lowLatency: true,           // Native low latency mode
+    devicePeriodFrames: 512,    // Hardware device period (used with renderAheadFrames)
+    renderAheadFrames: 0,       // Render-ahead ring depth (native only, default 0/disabled)
+  );
+  
+  runApp(const MyApp());
+}
+```
+
+<Info>
+- **`sampleRate`**: The rate the engine mixes at. When the output device works at another rate the output is converted to it: `await getPlaybackDeviceSampleRate()` tells the rate of the device before `init()`. See [The Sample Rate of the Output Device](/engine/output_device#the-sample-rate-of-the-output-device). Defaults to 44100.
+- **`bufferSize`**: The mixing buffer quantum. The smaller the buffer size, the lower the latency, but smaller buffers leave less CPU headroom for audio DSP/filters. Defaults to 2048.
+- **`renderAheadFrames` / `devicePeriodFrames`**: When `renderAheadFrames > 0` on native platforms, the engine enables the experimental render-ahead ring, which decouples the hardware device period from the mixing buffer size to deliver ultra-low reactive playback latency. See [Latency & the Render-Ahead Ring](/advanced/latency).
+- **`lowLatency`**: Configures native low-latency output modes where available.
+</Info>
+
+The engine needs no audio session to play. To configure how your app shares the audio of the device with other apps, see [Audio Session & Interruptions](/engine/audio_session).
+
+## Load a Sound
+
+A `load*` method returns an `AudioSource`: the sound, ready to play.
+
+```dart
+// Load and store the audio source
+final sound = await SoLoud.instance.loadFile('path/to/sound.mp3');
+
+// Use the sound multiple times
+final handle1 = SoLoud.instance.play(sound);
+final handle2 = SoLoud.instance.play(sound);
+
+// Clean up when no longer needed
+await SoLoud.instance.disposeSource(sound);
+```
+
+[Loading Audio](/audio/loading) covers files, assets, URLs and memory buffers, and [Supported Formats](/audio/formats) lists what each platform can decode.
+
+## Play It and Control It
+
+`play()` returns a `SoundHandle`. Pass it to the calls that act on that playing instance:
+
+```dart
+final handle = SoLoud.instance.play(sound, volume: 0.8);
+
+SoLoud.instance.setPause(handle, true);  // pause
+SoLoud.instance.setPause(handle, false); // resume
+SoLoud.instance.setVolume(handle, 0.5);
+await SoLoud.instance.stop(handle);
+```
+
+[Playback](/audio/playback) covers pausing, stopping, seeking and looping, and [Volume & Panning](/audio/volume) covers volume, pan and fades.
+
+## Release What You Loaded
+
+`disposeSource()` frees a sound and stops its playing instances. A sound loaded with `autoDispose: true` is disposed by itself when all its instances have finished: see [Automatic Disposal](/audio/loading#automatic-disposal).
+
+## Best Practices
+
+- Initialize SoLoud early in your app lifecycle
+- Handle initialization errors appropriately
+- Configure buffer size and render-ahead based on your latency and app needs
+- Clean up resources when your app closes
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Core concepts" icon="diagram-project" href="/get_started/concepts">
+    Sources, voices, buses and filters, and the path of a sound to the output.
+  </Card>
+  <Card title="Example app" icon="play" href="/get_started/examples">
+    Run the examples of the plugin, one for each feature.
+  </Card>
+  <Card title="Scheduling" icon="clock" href="/audio/scheduling">
+    Start sounds on an exact sample, for rhythm and music.
+  </Card>
+  <Card title="Mixing buses" icon="sliders" href="/mixing/buses">
+    Group music, effects and voices, each with its own volume and filters.
+  </Card>
+</CardGroup>

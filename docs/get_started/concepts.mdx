@@ -1,0 +1,80 @@
+---
+title: Core Concepts
+description: The engine, audio sources, voices, buses and filters, and the path a sound takes to the output
+---
+
+A few objects carry everything in flutter_soloud. This page names them and shows how a sound travels through them. The other pages use these names.
+
+<Image theme="light" zoom src="/img/diagrams/signal_path.light.svg" alt="The path of a sound: an audio source is played as one or more voices; a voice goes to the engine directly or through a mixing bus; the engine mixes everything, applies the global filters and sends the result to the output device." caption="The path of a sound from its source to the output device" />
+<Image theme="dark" zoom src="/img/diagrams/signal_path.dark.svg" alt="The path of a sound: an audio source is played as one or more voices; a voice goes to the engine directly or through a mixing bus; the engine mixes everything, applies the global filters and sends the result to the output device." caption="The path of a sound from its source to the output device" />
+
+| Name | In the API | What it is |
+|---|---|---|
+| Engine | `SoLoud.instance` | The one object that mixes all the sounds and owns the output device |
+| Audio source | `AudioSource` | A sound that is loaded and ready to play |
+| Voice | `SoundHandle` | One playing instance of an audio source |
+| Mixing bus | `Bus` | A group of voices with its own volume and filters |
+| Filter | `filters` of the engine, of a bus or of a sound | An effect applied to the audio that passes through it |
+
+## The Engine
+
+`SoLoud.instance` is the engine, and there is one for the whole app. `init()` starts it. It mixes every playing sound at one sample rate, the `sampleRate` given to `init()`, and sends the mix to the output device.
+
+- Start it: [Your First Sound](/get_started/quickstart#initialize-the-engine).
+- The device it plays on: [Output Device](/engine/output_device).
+
+## Audio Sources
+
+An `AudioSource` is a sound that the engine can play. You get one from a `load*` method (a file, an asset, a URL, bytes in memory), from `loadWaveform` (a tone that the engine generates) or from a stream that you feed with audio data.
+
+A source is not a playing sound. It remains valid in memory and can be played without lags, any number of times, until `disposeSource()` is called.
+
+- Load sounds and manage their lifetime: [Loading Audio](/audio/loading).
+- Generate tones: [Waveforms](/audio/waveforms).
+- Feed audio while it plays: [Streaming](/advanced/streaming).
+
+## Voices and Handles
+
+Each call to `play()` starts a voice: one playing instance of a source. The same source can play several times at once, and each instance has its own volume, pan, speed and position.
+
+`play()` returns a `SoundHandle`. The handle uniquely identifies this instance of the playing sound, and it becomes invalid when the sound is stopped or ends. Every call that acts on one playing sound takes its handle: `setPause`, `seek`, `setVolume`, `stop`.
+
+The engine mixes a limited number of voices at once: 16 by default, up to 1023 with `setMaxActiveVoiceCount`. When more sounds play than the limit, only the loudest are mixed.
+
+- Play and control voices: [Playback](/audio/playback).
+- The voice limit and protected voices: [Voice Management](/audio/playback#voice-management).
+
+## Mixing Buses
+
+A voice plays on the engine directly, or through a mixing bus. A bus groups voices, for example all the music or all the effects, and gives the group one volume and one set of filters. A bus is silent until it is played on the engine with `playOnEngine()`.
+
+- Create and use buses: [Mixing Buses](/mixing/buses).
+
+## Filters
+
+A filter is an effect: echo, reverb, equalizer, limiter and others. Filters can be put in three places, and the place decides what they process:
+
+| Scope | Where | Processes |
+|---|---|---|
+| A sound | `sound.filters` | The voices of that audio source |
+| A bus | `bus.filters` | Everything that plays through the bus |
+| Global | `SoLoud.instance.filters` | The whole mix |
+
+In the path of a sound, the filters of the sound come first, then its volume and pan, then the filters and the volume of its bus, then the global filters and the global volume.
+
+- The filters and their parameters: [Filters & Effects](/mixing/filters).
+- Your own DSP code as a filter or as a source: [Custom DSP](/advanced/custom_dsp).
+
+## The Output
+
+The mix goes to the output device of the system. Two features read it on the way:
+
+- [Visualization](/mixing/visualization) gives the wave and FFT data of what plays, for the whole mix or for one bus.
+- [Mixer Output Capture](/advanced/mixer_output_capture) gives the mix as a stream, to record or send it.
+
+## Buffers and Time
+
+The engine mixes the audio in buffers of `bufferSize` samples. A sound started with `play()` begins at the start of the next buffer, which is fine for most sounds and not exact enough for a rhythm.
+
+- Start sounds on an exact sample: [Scheduling & Repeating](/audio/scheduling).
+- Choose the buffer sizes for low latency: [Latency & the Render-Ahead Ring](/advanced/latency).

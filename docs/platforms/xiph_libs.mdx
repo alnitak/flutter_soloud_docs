@@ -9,16 +9,8 @@ description: Build options, remote prebuilts, system package installation, Windo
 
 Starting in version 5.1+, *flutter_soloud* uses **Dart Native Assets build hooks** to provide flexible options for handling Xiph libraries across all platforms:
 
-```mermaid
-flowchart TD
-    A["hook/build.dart"] --> B{"no_xiph_libs: true?"}
-    B -- Yes --> C["Mode 1: Without Xiph libs<br/>(Reduced binary size, no Ogg/Opus/FLAC)"]
-    B -- No --> D{"<platform>_use_system_libs: true?"}
-    D -- Yes --> E["Mode 2: System Libraries<br/>(Links system apt, brew, pacman, vcpkg)"]
-    D -- No --> F{"<platform>_force_build_libs: true?"}
-    F -- Yes --> G["Mode 3: Build from Source<br/>(Git clone + CMake build into .dart_tool)"]
-    F -- No --> H["Default: Remote Prebuilt Libraries<br/>(Downloaded on-demand from GitHub releases)"]
-```
+<Image theme="light" zoom src="/img/diagrams/xiph_build_modes.light.svg" alt="How hook/build.dart chooses the mode: with no_xiph_libs the Xiph libraries are left out; otherwise with <platform>_use_system_libs the libraries of the system are linked; otherwise with <platform>_force_build_libs they are built from source; otherwise the prebuilt libraries are downloaded." caption="How the build hook chooses where the Xiph libraries come from" />
+<Image theme="dark" zoom src="/img/diagrams/xiph_build_modes.dark.svg" alt="How hook/build.dart chooses the mode: with no_xiph_libs the Xiph libraries are left out; otherwise with <platform>_use_system_libs the libraries of the system are linked; otherwise with <platform>_force_build_libs they are built from source; otherwise the prebuilt libraries are downloaded." caption="How the build hook chooses where the Xiph libraries come from" />
 
 1. **Default Mode (Bundled Prebuilt Libraries)**: No configuration is required. *flutter_soloud* automatically downloads tested, precompiled Xiph binaries from the [flutter_soloud_prebuilds](https://github.com/alnitak/flutter_soloud_prebuilds/releases) GitHub releases (cached in the plugin's `.dart_tool/flutter_soloud/xiph/prebuild/`), then links and packages them. This guarantees that packaged apps (Android AAB/APK, iOS IPA, macOS .app, Windows .exe) run out of the box with zero external dependencies and zero setup.
 2. **System Libraries Mode (`<platform>_use_system_libs: true`)**: Links against system-installed packages (apt, pacman, dnf, Homebrew, vcpkg). Ideal for Linux distribution packages (`.deb`, `.rpm`, Arch AUR).
@@ -48,32 +40,43 @@ On desktop platforms, you can instruct *flutter_soloud* to link against librarie
 If you package an application with system libraries, the end user running your application **must** have those libraries installed on their machine. If missing, the app will fail to load the native library on startup (with an actionable error message indicating how to install them).
 </Warning>
 
-### Step 1: Install System Packages
+<Steps>
+<Step title="Install System Packages">
 
 Install the Xiph development packages using your platform's package manager:
 
-#### Ubuntu / Debian / Raspberry Pi OS
+<Tabs groupId="xiph-system">
+<TabItem label="Ubuntu / Debian / Raspberry Pi OS" value="debian">
+
 ```bash
 sudo apt update
 sudo apt install libogg-dev libvorbis-dev libopus-dev libflac-dev pkg-config
 ```
 
-#### Arch Linux / Manjaro
+</TabItem>
+<TabItem label="Arch Linux / Manjaro" value="arch">
+
 ```bash
 sudo pacman -S libogg libvorbis opus flac pkgconf
 ```
 
-#### Fedora / RHEL
+</TabItem>
+<TabItem label="Fedora / RHEL" value="fedora">
+
 ```bash
 sudo dnf install libogg-devel libvorbis-devel opus-devel flac-devel pkgconf-pkg-config
 ```
 
-#### macOS (Homebrew)
+</TabItem>
+<TabItem label="macOS (Homebrew)" value="macos">
+
 ```bash
 brew install libogg libvorbis opus flac pkg-config
 ```
 
-#### Windows (vcpkg)
+</TabItem>
+<TabItem label="Windows (vcpkg)" value="windows">
+
 ```powershell
 # For x64
 vcpkg install libogg:x64-windows libvorbis:x64-windows opus:x64-windows flac:x64-windows
@@ -82,6 +85,26 @@ vcpkg install libogg:x64-windows libvorbis:x64-windows opus:x64-windows flac:x64
 vcpkg install libogg:arm64-windows libvorbis:arm64-windows opus:arm64-windows flac:arm64-windows
 ```
 Set the `VCPKG_ROOT` environment variable if not already set (e.g., `C:\vcpkg`).
+
+</TabItem>
+</Tabs>
+
+</Step>
+<Step title="Enable in pubspec.yaml">
+
+Add the platform-specific flag under `hooks.user_defines.flutter_soloud` in your app's `pubspec.yaml`:
+
+```yaml
+hooks:
+  user_defines:
+    flutter_soloud:
+      linux_use_system_libs: true
+      # and/or macos_use_system_libs: true
+      # and/or windows_use_system_libs: true
+```
+
+</Step>
+</Steps>
 
 ### Downloading Prebuilt Binaries for Windows
 
@@ -99,19 +122,6 @@ If you are on Windows and prefer to download prebuilt binaries manually:
    - `C:\vcpkg\installed\<arch>-windows\lib` (when `VCPKG_ROOT` is not set) and `C:\tools\vcpkg\installed\<arch>-windows\lib`
    - `C:\Program Files\Xiph\lib` and `C:\Program Files\Xiph\include`
    - `C:\Xiph\lib` and `C:\Xiph\include`
-
-### Step 2: Enable in `pubspec.yaml`
-
-Add the platform-specific flag under `hooks.user_defines.flutter_soloud` in your app's `pubspec.yaml`:
-
-```yaml
-hooks:
-  user_defines:
-    flutter_soloud:
-      linux_use_system_libs: true
-      # and/or macos_use_system_libs: true
-      # and/or windows_use_system_libs: true
-```
 
 ---
 
@@ -170,7 +180,7 @@ When built without Xiph:
 - Loading Ogg (Vorbis/Opus) files fails, and the Opus, Vorbis and FLAC mixer output encoders are unavailable.
 - WAV, MP3 and FLAC files (decoded by the built-in dr_libs) and synthesis features remain 100% operational.
 
-See [Without Xiph libs](/get_started/no_xiph_libs) for full details.
+See [Without Xiph libs](/platforms/no_xiph_libs) for full details.
 
 ---
 
@@ -191,4 +201,3 @@ All build customization options are configured in your application's `pubspec.ya
 | `windows_force_build_libs` | `bool` | `false` | Windows | Clones and builds Xiph libraries from Git source tree using CMake and MSVC. |
 | `android_force_build_libs` | `bool` | `false` | Android | Clones and builds shared libraries across all 4 Android ABIs using Android NDK and CMake. |
 | `ios_force_build_libs` | `bool` | `false` | iOS | Clones and builds static libraries for device (`arm64`) and simulator (`arm64`, `x86_64`) via CMake. |
-

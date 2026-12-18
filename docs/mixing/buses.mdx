@@ -18,7 +18,8 @@ Mixing buses are particularly useful for games and applications that need to man
 
 ## Basic Workflow
 
-### 1. Create a Mixing Bus
+<Steps>
+<Step title="Create a Mixing Bus">
 
 ```dart
 // Create a new mixing bus with an optional name
@@ -28,7 +29,8 @@ final musicBus = SoLoud.instance.createMixingBus(name: 'Music');
 
 `createMixingBus` throws `SoLoudNotInitializedException` if called before `init()`.
 
-### 2. Play the Bus on the Engine
+</Step>
+<Step title="Play the Bus on the Engine">
 
 A bus must be "played" on the main engine before its output becomes audible:
 
@@ -40,7 +42,8 @@ final busHandle = sfxBus.playOnEngine();
 musicBus.playOnEngine(volume: 0.8, paused: false);
 ```
 
-### 3. Play Sounds Through the Bus
+</Step>
+<Step title="Play Sounds Through the Bus">
 
 ```dart
 // Load audio assets
@@ -59,7 +62,8 @@ final musicHandle = musicBus.play(
 final explosionHandle = SoLoud.instance.play(explosion, busId: sfxBus.busId);
 ```
 
-### 4. Control the Bus
+</Step>
+<Step title="Control the Bus">
 
 ```dart
 // Adjust volume for all sounds on the bus
@@ -72,6 +76,9 @@ sfxBus.filters.echoFilter.delay().value = 0.3;
 // Get the number of active voices on the bus
 final voiceCount = sfxBus.getActiveVoiceCount();
 ```
+
+</Step>
+</Steps>
 
 ## Bus Management
 
@@ -103,7 +110,7 @@ When you're done with a bus, dispose it to free resources:
 sfxBus.dispose();
 ```
 
-The sounds are cut where they are, which is often heard as a click. Since 5.5.3 `fadeOut` fades the output of the bus to silence first, and the bus is destroyed at the end of the fade:
+The sounds are cut where they are, which is often heard as a click. Since 5.6.0 `fadeOut` fades the output of the bus to silence first, and the bus is destroyed at the end of the fade:
 
 ```dart
 await sfxBus.dispose(fadeOut: const Duration(milliseconds: 20));
@@ -114,7 +121,7 @@ await sfxBus.dispose(fadeOut: const Duration(milliseconds: 20));
 - The other notes about the fade of `stop` in [Playback](/audio/playback) hold here too.
 
 <Info>
-Since 5.5.3 `dispose` returns a `Future<void>`. Without `fadeOut` the bus is destroyed before the call returns, so the future does not need to be awaited: with the `unawaited_futures` lint, add `await` or wrap the call in `unawaited(...)`.
+Since 5.6.0 `dispose` returns a `Future<void>`. Without `fadeOut` the bus is destroyed before the call returns, so the future does not need to be awaited: with the `unawaited_futures` lint, add `await` or wrap the call in `unawaited(...)`.
 </Info>
 
 ## Dynamic Sound Routing
@@ -175,7 +182,7 @@ musicBus.filters.lofiFilter
 sfxBus.filters.pitchShiftFilter.deactivate();
 ```
 
-The filters of a bus process its audio in `index` order. `activate(index: 0)` puts a filter first, and `moveTo(index)` moves an active one with its parameter values (see [Filter Order](/advanced/filters#filter-order)):
+The filters of a bus process its audio in `index` order. `activate(index: 0)` puts a filter first, and `moveTo(index)` moves an active one with its parameter values (see [Filter Order](/mixing/filters#filter-order)):
 
 ```dart
 musicBus.filters.limiterFilter.activate();
@@ -204,7 +211,7 @@ final rightVolume = sfxBus.getChannelVolume(1); // 0 on a mono bus
 
 ## Bus Visualization
 
-A bus can be analyzed on its own, so a spectrum or a level meter follows only the music, or only the effects. The options and the packets are the same as for the engine output (see [Audio Visualization](/visualization/audio_data)):
+A bus can be analyzed on its own, so a spectrum or a level meter follows only the music, or only the effects. The options and the packets are the same as for the engine output (see [Audio Visualization](/mixing/visualization)):
 
 ```dart
 musicBus.setVisualizationEnabled(true, windowSize: 512);

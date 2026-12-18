@@ -1,0 +1,213 @@
+---
+title: Push Buffer Streaming
+description: Play audio while you receive it by pushing chunks with setBufferStream and addAudioDataStream
+---
+
+With a push buffer stream you give the engine audio data as it arrives, and the engine plays it. It pauses the sound when the data runs out and resumes when enough has been buffered. Use it for web radio, WebSocket audio, speech from a streaming API or PCM that you generate.
+
+For the other streaming APIs and how to choose, see the [Streaming Overview](/advanced/streaming).
+
+Push buffers use `setBufferStream` and support two buffering modes:
+
+- [`BufferingType.preserved`](#preserved-mode) — keeps all audio data in memory, supports seeking and looping, but uses more RAM.
+- [`BufferingType.released`](#released-mode) — frees played audio data, lower memory usage, single playback instance only, and `getPosition` always returns 0.
+
+## Buffer Stream Setup
+
+Initialize an audio stream:
+
+```dart
+final stream = SoLoud.instance.setBufferStream(
+  maxBufferSizeBytes: 1024 * 1024 * 10,   // 10MB of max buffer (not allocated)
+  bufferingType: BufferingType.preserved, // Keep all data in memory
+  bufferingTimeNeeds: 2.0,                // 2 seconds to buffer before unpausing
+  sampleRate: 44100,                      // 44100 Hz
+  channels: Channels.stereo,              // 2 channels
+  format: BufferType.auto,                // Autodetect format (not valid for raw PCM)
+  onBuffering: (isBuffering, handle, time) {
+    // Handle buffering
+  },
+  onMetadata: (metadata) {
+    // Handle metadata
+  },
+);
+```
+
+**Parameters:**
+
+| Parameter              | Description |
+|------------------------|-------------|
+| `maxBufferSizeBytes`   | Maximum buffer size in **bytes**. When this limit is reached while adding audio data, the stream is considered ended (as if `setDataIsEnded` was called). Playback will stop at this point unless looping is enabled. Internally, all data is stored as floats, regardless of input format. This does **not** allocate memory upfront; it only limits the total data that can be added. |
+| `maxBufferSizeDuration`| Alternative to `maxBufferSizeBytes` (set only one of them): the maximum buffer size as a `Duration`, converted to bytes using `sampleRate` and `channels`. No memory is allocated upfront. If neither is set, the limit is 100 MB. |
+| `bufferingType`        | Determines how buffering works during playback. See below.<br/>  `BufferingType.preserved`: Keeps all audio data in memory, allows multiple playback instances, supports seeking and looping. <br/>`BufferingType.released`: Frees memory of already played data, allows only a single playback instance, and must be manually disposed. |
+| `bufferingTimeNeeds`   | Buffering time required (in seconds). If playback reaches the end of the current buffer, it will pause and wait until enough data is buffered to cover this time. <br/> **Note:** With `BufferingType.released`, the stream position is always 0; use `getStreamTimeConsumed` to get elapsed time. |
+| `sampleRate`           | Sample rate for playback (e.g., 22050 or 44100 Hz; default 24000). Used for raw PCM streams. When using `BufferType.auto`, incoming audio metadata will automatically configure the sample rate. |
+| `channels`             | Number of audio channels (default `Channels.mono`). Used for raw PCM streams. When using `BufferType.auto`, channels are detected automatically from the stream. |
+| `format`               | Audio data format. Options: `f32le`, `s8`, `s16le` (default), `s32le`, or `auto`. <br/>**Note:** `BufferType.auto` autodetects MP3, WAV, FLAC, AAC (ADTS), AC-3, E-AC-3, and Ogg containers with Opus, Vorbis, and FLAC. With this format, the `sampleRate` and `channels` parameters are ignored. *(Note: MP4 and M4A containers are not supported for streaming; on Web, AC-3 and E-AC-3 are not supported by any browser and return `PlayerErrors.audioFormatNotSupported`).* |
+| `autoDispose`          | If `true`, the source is disposed automatically when all its handles have finished playing. Default `false`. |
+| `onBuffering`          | Callback triggered when buffering starts (`isBuffering = true`) and ends (`isBuffering = false`). Receives the playback handle and the current buffered time (in seconds). <br/>Since 5.6.0 running out of data does not click: the sound fades out over its last milliseconds of data when it can, and fades in when it resumes. |
+| `onMetadata`          | Callback triggered when starting to add audio data or when metadata changes while streaming. It returns a `AudioMetadata` object. |
+
+### Buffering Types
+
+#### Preserved Mode
+```dart
+final stream = SoLoud.instance.setBufferStream(
+  bufferingType: BufferingType.preserved,
+  // ...other parameters
+);
+```
+
+![A stream in preserved mode in the example app: the buffer keeps growing while the sound plays](/img/buffer_stream_preserved.gif)
+
+- Keeps all audio data in memory
+- Allows multiple playback instances
+- Supports seeking and looping
+- Higher memory usage
+
+#### Released Mode
+```dart
+final stream = SoLoud.instance.setBufferStream(
+  bufferingType: BufferingType.released,
+  // ...other parameters
+);
+```
+
+![A stream in released mode in the example app: the data already played is freed](/img/buffer_stream_released.gif)
+
+- Frees played audio data
+- The position of the stream is always 0
+- The seek method is not supported
+- Single playback instance only
+- Lower memory usage
+- Must be manually disposed
+
+<Warning>
+As you can see, the position of the stream in `released` mode is always at start. This means that `getPosition` always returns 0. To get the already played time, you should use the `getStreamTimeConsumed` method instead (basically it is the current position). Also, `seek` is not supported in `released` mode.
+</Warning>
+
+Please, look at the `example/lib/buffer_stream/simple_noise_stream.dart` example for a simple implementation to understand how audio stream works.
+
+### Supported Formats
+
+A buffer stream takes raw PCM (`s8`, `s16le`, `s32le` or `f32le`, with the `sampleRate` and `channels` that you set) or, with `BufferType.auto`, a compressed format that it detects: MP3, WAV, FLAC, AAC (ADTS), AC-3, E-AC-3 and Ogg with Opus, Vorbis or FLAC. The compressed formats support metadata through the `onMetadata` callback.
+
+MP4 and M4A cannot be streamed, AC-3 and E-AC-3 do not work on the web, and on Linux AAC, AC-3 and E-AC-3 need FFmpeg. [Supported Formats](/audio/formats#formats-for-streaming) has the full list and the limits of each platform.
+
+## Adding Audio Data
+
+```dart
+// Add audio data to the stream
+SoLoud.instance.addAudioDataStream(
+  stream,
+  audioChunk,  // Uint8List of audio data
+);
+
+// Mark the stream as complete
+SoLoud.instance.setDataIsEnded(stream);
+```
+
+## Buffer Management
+
+```dart
+// Get current buffer size in bytes
+final size = SoLoud.instance.getBufferSize(stream);
+
+// Reset the buffer
+SoLoud.instance.resetBufferStream(stream);
+```
+
+## Example: Network Streaming
+
+```dart
+// Create a WebSocket connection
+final socket =
+    await WebSocket.connect('wss://audio-stream.example.com');
+
+// Set up the audio stream
+final stream = SoLoud.instance.setBufferStream(
+  bufferingType: BufferingType.released,
+  format: BufferType.auto,
+  onBuffering: (isBuffering, handle, time) {
+    // When isBuffering==true, the stream is set to paused automatically till
+    // it reaches bufferingTimeNeeds of audio data or until setDataIsEnded is called
+    // or maxBufferSizeBytes is reached. When isBuffering==false, the playback stream
+    // is resumed.
+    print('Buffering: $isBuffering, Time: $time');
+  },
+  onMetadata: (metadata) {
+    debugPrint(metadata.toString());
+  },
+);
+
+// Start the playback. It stays paused until enough data is buffered (defined by `bufferingTimeNeeds` seconds)
+final handle = SoLoud.instance.play(stream);
+
+// Eventually listen for the handle to finish playing.
+// `SoLoud.setDataIsEnded` must be called before this listener
+// could be emitted.
+stream.soundEvents.listen((event) {
+  if (event.event == SoundEventType.handleIsNoMoreValid &&
+      event.handle == handle) {
+    print('sound has finished playing');
+  }
+});
+
+// Listen for audio data
+socket.listen(
+  (data) {
+    if (data is List<int>) {
+      SoLoud.instance.addAudioDataStream(
+        stream,
+        Uint8List.fromList(data),
+      );
+    }
+  },
+  onDone: () {
+    // Mark the stream as completed.
+    // You can then listen to the `stream.soundEvents` events
+    SoLoud.instance.setDataIsEnded(stream);
+  },
+);
+```
+
+Please, look at the `example/lib/buffer_stream/web_radio.dart` example for a simple implementation to connect to an online icecast web radio or at `example/lib/buffer_stream/websocket.dart` example to connect to a WebSocket server (please read the note at the beginning).
+
+## Example: PCM Generation
+
+```dart
+@pragma('vm:entry-point')
+Future<AudioSource> generatePCM() async {
+  final pcmStream = SoLoud.instance.setBufferStream(
+    maxBufferSizeBytes: 1024 * 1024,
+    format: BufferType.s16le,
+    channels: Channels.mono,
+    sampleRate: 44100,
+  );
+  
+  // Generate some PCM data
+  final buffer = Int16List(44100);
+  for (var i = 0; i < buffer.length; i++) {
+    buffer[i] = (sin(2 * pi * 440 * i / 44100) * 32767).toInt();
+  }
+  
+  // Add to stream
+  SoLoud.instance.addAudioDataStream(
+    pcmStream,
+    buffer.buffer.asUint8List(),
+  );
+  
+  SoLoud.instance.setDataIsEnded(pcmStream);
+  return pcmStream;
+}
+```
+
+
+## Best Practices
+
+- Choose `BufferingType.released` for long streams and continuous network feeds.
+- Use `BufferingType.preserved` when you need seeking, looping, or multiple playback instances of the same stream.
+- For very large files (many GB) where you cannot hold the whole stream in memory, consider using the pull buffer API described in [Pull Buffer Streaming](/advanced/pull_buffer_streaming). It decodes a fixed-size circular window on demand and does not require the full audio data to be available in memory or pushed ahead of time.
+- Consider memory usage when streaming large files.
+- Handle network errors and buffering states.
+- Clean up streams when no longer needed.

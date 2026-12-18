@@ -17,7 +17,7 @@ With VST3 hosting enabled on **macOS**, **Windows**, and **Linux**, your Flutter
 <Warning>
 **Desktop-Only & Opt-In Licensing:**
 - **Platform Support:** VST3 hosting is supported exclusively on **macOS** (`x86_64` + `arm64` Universal), **Windows** (`x64` + `arm64`), and **Linux** (`x64` + `arm64`). On Android, iOS, and Web, `Vst3Host().isSupported` returns `false`.
-- **Licensing:** By default (`enable_vst3: false`), `flutter_soloud` contains only code under permissive licenses (**MIT, zlib, BSD and Apache 2.0**, see [License](/get_started/license)) and does not download or link any Steinberg code. Setting `enable_vst3: true` downloads and links the prebuilt **Steinberg VST3 Hosting SDK** from [`flutter_soloud_prebuilds`](https://github.com/alnitak/flutter_soloud_prebuilds), which is under the **MIT License**. If your app shows the VST name or logo, it must follow Steinberg's [VST usage guidelines](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST+3+Licensing/Index.html).
+- **Licensing:** By default (`enable_vst3: false`), `flutter_soloud` contains only code under permissive licenses (**MIT, zlib, BSD and Apache 2.0**, see [License](/project/license)) and does not download or link any Steinberg code. Setting `enable_vst3: true` downloads and links the prebuilt **Steinberg VST3 Hosting SDK** from [`flutter_soloud_prebuilds`](https://github.com/alnitak/flutter_soloud_prebuilds), which is under the **MIT License**. If your app shows the VST name or logo, it must follow Steinberg's [VST usage guidelines](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST+3+Licensing/Index.html).
 </Warning>
 
 ---
@@ -182,7 +182,7 @@ Future<void> hostVst3Effect() async {
 
 <Warning>
 **Global or Mixing Bus Scope Only:**
-VST3 effect instances hold stateful C++ delay lines, reverb tails, and editor controllers that belong to a single signal chain. Therefore, pass `Vst3Host.loadEffect` a **Global** (`SoLoud.instance.filters.customFilters[i]`) or **Mixing Bus** (`bus.filters.customFilters[i]`) slot. A single-sound filter slot (`sound.filters.customFilters[i]`) throws an `ArgumentError`. To process a specific set of voices through a VST3 effect, route those voices through a [Mixing Bus](/advanced/mixing_bus).
+VST3 effect instances hold stateful C++ delay lines, reverb tails, and editor controllers that belong to a single signal chain. Therefore, pass `Vst3Host.loadEffect` a **Global** (`SoLoud.instance.filters.customFilters[i]`) or **Mixing Bus** (`bus.filters.customFilters[i]`) slot. A single-sound filter slot (`sound.filters.customFilters[i]`) throws an `ArgumentError`. To process a specific set of voices through a VST3 effect, route those voices through a [Mixing Bus](/mixing/buses).
 </Warning>
 
 ### Sample-Accurate Parameter Fades & LFO Oscillation

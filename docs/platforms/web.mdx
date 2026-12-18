@@ -1,13 +1,11 @@
 ---
-title: Web Notes
-description: Learn how to use flutter_soloud on the web
+title: Web
+description: Set up flutter_soloud on the web, choose between its two WebAssembly builds and load audio in the browser
 ---
-
-## Description
 
 The web platform is now fully supported with all features including single (per-source) filters.
 
-## How to use
+## Setup
 
 To add the plugin to a web app, add the following line to the `<body>` section of `web/index.html`:
 ```html
@@ -15,7 +13,7 @@ To add the plugin to a web app, add the following line to the `<body>` section o
 ```
 This script automatically picks the best WASM build for the current page (see below). The old two-tag form that also loads `libflutter_soloud_plugin.js` explicitly is still supported, but no longer needed.
 
-## Two WASM builds: AudioWorklet when possible
+## Two WASM Builds: AudioWorklet When Possible
 
 Since version 5.0.0, the plugin ships two WebAssembly builds and chooses between them at runtime:
 
@@ -27,7 +25,7 @@ Since version 5.0.0, the plugin ships two WebAssembly builds and chooses between
   Audio is rendered on a dedicated real-time `AudioWorklet` thread.
 - **Single-threaded** — used everywhere else. Audio is rendered on the main browser thread via the (deprecated) `ScriptProcessorNode`. No special headers are required, so the plugin works on any static hosting, including game portals like CrazyGames or Poki that cannot send COOP/COEP headers.
 
-### Why you should enable COOP/COEP when you can
+### Why You Should Enable COOP/COEP When You Can
 
 The multi-threaded build is strictly better whenever the headers are an option:
 
@@ -66,7 +64,7 @@ If the headers are missing, you don't need to do anything: the plugin silently f
 
 For release builds, use `flutter build web` or `flutter build web --wasm` — the build command itself is unrelated to the headers; what matters is only whether your server sends them when serving the app.
 
-### Forcing the single-threaded build
+### Forcing the Single-Threaded Build
 
 Custom audio sources (`createCustomAudioSource`) and custom filters (`setNativeCallback`) that use a `webJsFunctionName` work **only with the single-threaded build**: the multi-threaded build renders in an `AudioWorklet`, which does not see the page's `globalThis`, so the source stays silent (or the filter has no effect) and a warning is logged. To force the single-threaded build on a cross-origin isolated page, set the flag before `init_soloud.js` is loaded:
 
@@ -75,7 +73,9 @@ Custom audio sources (`createCustomAudioSource`) and custom filters (`setNativeC
 <script src="assets/packages/flutter_soloud/web/init_soloud.js" defer></script>
 ```
 
----
+## Loading Audio on the Web
+
+### `loadUrl()` and CORS
 
 **`loadUrl()`** may produce the following error when the app is run:
 >> Cross-Origin Request Blocked: The Same Origin Policy disallows reading the remote resource at https://www.learningcontainer.com/wp-content/uploads/2020/02/Kalimba.mp3. (Reason: CORS header ‘Access-Control-Allow-Origin’ missing). Status code: 200.
@@ -86,7 +86,7 @@ Instead, if you run the app locally, you could run the app with something like t
 flutter run -d chrome --web-browser-flag '--disable-web-security' -t lib/main.dart --release
 ```
 
----
+### Local Files and `LoadMode`
 
 ***It is not possible to read a local audio file directly*** on the web. For this reason, `loadMem()` has been added, which requires the `Uint8List` byte buffer of the audio file.
 ***NOTE***: on the web the `mode` parameter of `loadMem()` (and of `loadAsset()`, `loadUrl()` and `playSource()`, which use it) works as follows:
@@ -98,9 +98,7 @@ M4A/MP4 and AAC are decoded by the browser when loaded, and are kept decoded in 
 Before 5.5.1 the `mode` was ignored on the web and every sound was loaded like `LoadMode.memory`.
 If the bytes cannot be decoded, `loadMem()` (and `loadUrl()`) throws `SoLoudFileLoadFailedException`.
 
----
-
-### Audio Codec & Streaming Support on Web
+## Audio Codec & Streaming Support on Web
 
 WebCodecs and HTML5 Web Audio codec availability depends on browser platform licensing:
 
@@ -118,3 +116,5 @@ AC-3 and E-AC-3 are **not supported on the Web platform in any browser**. Google
 
 Attempting to load or stream AC-3 or E-AC-3 data on the Web returns `PlayerErrors.audioFormatNotSupported`. For reliable cross-browser audio and streaming on Web, always use **AAC (ADTS)**, **Opus**, **MP3**, **FLAC**, **WAV**, or **PCM**.
 </Warning>
+
+[Supported Formats](/audio/formats) lists the formats of every platform.

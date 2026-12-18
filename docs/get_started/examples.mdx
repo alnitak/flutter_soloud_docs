@@ -1,0 +1,130 @@
+---
+title: Example App
+description: Run the examples of the plugin, one for each feature
+---
+
+The *flutter_soloud* package includes several example projects demonstrating various features. These examples can be found in the [example folder](https://github.com/alnitak/flutter_soloud/tree/main/example/lib) of the plugin. Each one is a small app with its own `main`, so you run the one you are interested in.
+
+## Running the Examples
+
+<Steps>
+<Step title="Clone the repository">
+
+```bash
+git clone https://github.com/alnitak/flutter_soloud.git
+```
+
+</Step>
+<Step title="Navigate to the example directory">
+
+```bash
+cd flutter_soloud/example
+```
+
+</Step>
+<Step title="Install dependencies">
+
+```bash
+flutter pub get
+```
+
+</Step>
+<Step title="Run a specific example">
+
+```bash
+flutter run -t lib/main.dart
+# Or any other example file
+flutter run -t lib/waveform/waveform.dart
+```
+
+</Step>
+</Steps>
+
+## Basic Examples
+
+### Getting Started
+
+| Example | Description | Related page |
+|---------|-------------|--------------|
+| `lib/main.dart` | Basic setup and usage example. It loads and plays MP3, M4A, MP4, AAC, AC-3 and E-AC-3 assets | [Your First Sound](/get_started/quickstart), [Supported Formats](/audio/formats) |
+| `lib/output_device/output_device.dart` | How to list and select output devices and switch Linux audio backends | [Output Device](/engine/output_device), [Linux](/platforms/linux#audio-backend-selection) |
+| `lib/audio_context/audio_context.dart` | How to use audio session | [Audio Session & Interruptions](/engine/audio_session) |
+
+### Audio Visualization
+
+| Example | Description | Related page |
+|---------|-------------|--------------|
+| `lib/audio_data/audio_data.dart` | Real-time audio waveform and FFT visualization using `AudioVisualizationData` stream | [Visualization](/mixing/visualization) |
+| `lib/wave_data/wave_data.dart` | Read and display audio waveform samples from files | |
+
+## Advanced Features
+
+### Audio Context & Background Playback
+
+| Example | Description | Related page |
+|---------|-------------|--------------|
+| `lib/audio_context/audio_context.dart` | How to use `audio_session` and `audio_service` for background audio, notifications, and ducking | [Audio Session & Interruptions](/engine/audio_session) |
+
+### Audio Generation & Scheduling
+
+| Example | Description | Related page |
+|---------|-------------|--------------|
+| `lib/waveform/waveform.dart` | Generate and control real-time synthesizer waveforms | [Waveforms](/audio/waveforms) |
+| `lib/metronome/metronome.dart` | Create a sample-accurate metronome using `playClocked()` | [Scheduling & Repeating](/audio/scheduling) |
+
+### Streaming Examples
+
+#### Push Buffer Streaming (Released & Preserved Modes)
+
+| Example | Description | Related page |
+|---------|-------------|--------------|
+| `lib/buffer_stream/generate.dart` | Procedural PCM audio generation in a worker `Isolate` | [Push Buffer Streams](/advanced/push_buffer_streaming) |
+| `lib/buffer_stream/websocket.dart` | Stream PCM and Opus audio in real-time via WebSocket | [Push Buffer Streams](/advanced/push_buffer_streaming) |
+| `lib/buffer_stream/web_radio.dart` | Receive and play live streaming audio from online web radio | [Push Buffer Streams](/advanced/push_buffer_streaming) |
+| `lib/buffer_stream/simple_noise_stream.dart` | Interactive testing tool for push buffer streaming and underrun handling | [Push Buffer Streams](/advanced/push_buffer_streaming) |
+
+#### Pull Buffer Streaming
+
+| Example | Description | Related page |
+|---------|-------------|--------------|
+| `lib/pull_buffer/file_stream.dart` | Callback-driven on-demand pull model with custom seek/progress bar | [Pull Buffer Streams](/advanced/pull_buffer_streaming) |
+| `lib/pull_buffer/http_range_stream.dart` | Stream remote audio using HTTP Range requests with seek support | [Pull Buffer Streams](/advanced/pull_buffer_streaming) |
+
+### Mixing Buses
+
+| Example | Description | Related page |
+|---------|-------------|--------------|
+| `lib/mixing_bus/mixing_bus.dart` | Route multiple sounds through sub-mix buses with collective volume and bus filters | [Mixing Buses](/mixing/buses) |
+
+### Mixer Output Capture
+
+| Example | Description | Related page |
+|---------|-------------|--------------|
+| `lib/mixer_capture/mixer_capture.dart` | Capture the master mixer output as a stream of audio data. | [Mixer Output Capture](/advanced/mixer_output_capture) |
+| `lib/mixer_capture/isolate_capture_test.dart` | Run the capture of the mixer output in a separate worker isolate with `SoLoudIsolate` | [Mixer Output Capture](/advanced/mixer_output_capture#main-thread-latency-and-capture-gaps) |
+
+### Audio Effects
+
+| Example | Description | Related page |
+|---------|-------------|--------------|
+| `lib/filters/amplitude_modulator.dart` | Amplitude modulation | [Filters & Effects](/mixing/filters) |
+| `lib/filters/compressor.dart` | Dynamic range compression | [Filters & Effects](/mixing/filters) |
+| `lib/filters/limiter.dart` | Peak limiting and volume control | [Filters & Effects](/mixing/filters) |
+| `lib/filters/parametric_eq.dart` | Multi-band parametric equalizer | [Filters & Effects](/mixing/filters#parametric-equalizer) |
+| `lib/filters/pitchshift.dart` | Real-time pitch shifting and time stretching. It plays a voice or music and switches between the `PreservePitchMode.speech` and `PreservePitchMode.music` modes of `setPreservePitch` | [Filters & Effects](/mixing/filters), [Speed & Pitch](/audio/speed#speed-without-a-change-of-pitch) |
+
+### Real-Time Mixer Injection & Custom DSP
+
+| Example | Description | Related page |
+|---------|-------------|--------------|
+| `lib/realtime_audio/realtime_pcm_synth.dart` | Interactive XY pad polyphonic ADSR synthesizer using `setRealtimeStream`, `pushFloat32`, `pushClockedFloat32`, and `pushScheduledFloat32` | [Real-Time Streams](/advanced/realtime_streaming) |
+| `lib/realtime_audio/isolate_drum_sequencer.dart` | Zero-GC 4-track 16-step drum sequencer running inside `SoLoudIsolate.instance` with `RealtimeNativeBuffer` | [Real-Time Streams](/advanced/realtime_streaming) |
+| `lib/realtime_audio/custom_dsp/` | Standalone custom DSP project with C generator and filter callbacks, Dart Native Assets `hook/build.dart`, auto-generated `ffigen` bindings, and Web `dart:js_interop` | [Custom DSP](/advanced/custom_dsp) |
+| `lib/realtime_audio/vst3_plugin_rack.dart` | Desktop VST3 host rack loading `.vst3` effects and instruments with native editor GUI windows, parameter faders, and MIDI input | [VST3 Plugin Hosting](/advanced/vst3_hosting) |
+
+## Shared Widgets
+
+Some folders also hold widgets that the examples share. They have no `main` and are not run by themselves:
+
+- `lib/audio_data/data_widget.dart`, `lib/buffer_stream/ui/`, `lib/pull_buffer/seek_bar.dart` and `lib/filters/ui/eq_graph.dart`: the displays, seek bars and equalizer graph of the examples in those folders.
+- `lib/realtime_audio/piano/`: a piano keyboard and a docked piano panel, used to play VST3 instruments.

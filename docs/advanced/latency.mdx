@@ -1,0 +1,96 @@
+---
+title: Latency & the Render-Ahead Ring
+description: Choose the buffer sizes of init() and use the render-ahead ring to play with low latency
+---
+
+The time between a call such as `play()` and the sound depends on how `init()` sizes the engine's buffers. A small `bufferSize` gives low latency and leaves less CPU time for each mix. The render-ahead ring gives low latency with a large `bufferSize`.
+
+The basic `init()` parameters are described in [Your first sound](/get_started/quickstart#initialize-the-engine). This page is about `bufferSize`, `devicePeriodFrames` and `renderAheadFrames`.
+
+## Direct Buffer or Retroactive Lookahead
+
+When developing with real-time audio, choosing the right buffer strategy in `SoLoud.instance.init(...)` is essential for achieving optimal responsiveness and audio stability:
+
+| Feature | Standard Low-Latency Mode (`bufferSize: 256` or `512`) | Retroactive Lookahead Mode (`renderAheadFrames: 4096`) |
+| :--- | :--- | :--- |
+| **Best Suited For** | Simple synchronous sources or platforms where the OS grants small native hardware buffer periods. | Interactive sequencers, drum machines, synthesizers, and games needing large CPU headroom with low latency. |
+| **How It Operates** | The audio mixer quantum is tied directly to the OS driver period (`deviceConfig.periodSizeInFrames = bufferSize`). | Decouples the mixer quantum (4096 frames) from the OS device callback (`devicePeriodFrames: 256`). |
+| **End-to-End Latency** | Dependent on the OS audio server's negotiated driver period (may default to larger buffers on desktop OSs). | **~5–10 ms** perceived latency: newly pushed frames are spliced directly at the active playhead! |
+| **Mixing Buses** | Fully supported in real time with zero extra configuration. | Fully supported (snapshots bus state during retroactive re-mixing). |
+| **Audio Filters** | All filters (Freeverb, Compressor, Biquad, Custom DSP) run smoothly in real time. | Filters run in real time; un-snapshotted filters continue filtering smoothly in best-effort mode. |
+| **Recommended Parameters** | `bufferSize: 256` or `512`, `chunkFrames: 128`, `targetBufferedFrames: 256` | `bufferSize: 4096`, `renderAheadFrames: 4096`, `devicePeriodFrames: 256` |
+
+<Info>
+**Understanding Retroactive Lookahead (`renderAheadFrames` + `devicePeriodFrames`):**
+When `renderAheadFrames: 4096` and `devicePeriodFrames: 256` are configured, miniaudio explicitly forces the operating system audio driver (CoreAudio on macOS/iOS, WASAPI on Windows, AAudio on Android) into small `256`-frame (`5.33 ms`) hardware callbacks. Meanwhile, the SoLoud mixer maintains `4096` frames (`85.3 ms`) of pre-rendered audio headroom in `mRenderRing`.
+
+Whenever an interactive sound event or stream push occurs, `injectIntoPlayingWindow` (and `playScheduled`) rewinds `mRenderRing` back to the active hardware playhead and rewrites the remaining frames, delivering instantaneous **~5–10 ms** touch-to-sound responsiveness without risking audio underruns!
+
+`renderAheadFrames` and `devicePeriodFrames` are native-only `init` parameters; they are ignored on Web.
+</Info>
+
+## Render-Ahead Ring (Native Only)
+
+The experimental **render-ahead ring** decouples the device buffer period from the engine's internal mixing quantum.
+
+### How It Works
+
+When `renderAheadFrames > 0` is passed to `SoLoud.instance.init()`, the engine mixes into an engine-owned ring buffer ahead of the output device:
+
+- **Ultra-low latency**: Reactive calls like `play()` and `playScheduled()` are mixed retroactively into the not-yet-played portion of the ring buffer. As a result, keypress-to-sound latency approaches the small device period (e.g. 512 frames / ~11 ms) even when running with a large mix `bufferSize` (e.g. 2048 or 4096 frames).
+- **Graceful degradation**: Sources that cannot be re-read (such as released buffer streams, live pull streams, or speech) and voices using non-snapshot-able filters degrade gracefully to standard buffer-boundary behavior.
+- **Ended-voice timing**: Ended-voice callbacks may fire up to `renderAheadFrames` earlier than before when the ring is enabled.
+- **Web**: The render-ahead ring is native-only and ignored on the web.
+
+```dart
+// Initialize with render-ahead ring enabled:
+await SoLoud.instance.init(
+  bufferSize: 2048,
+  devicePeriodFrames: 512,  // Hardware device period
+  renderAheadFrames: 1536,  // Mix ahead depth (e.g. bufferSize - devicePeriodFrames)
+);
+```
+
+### Latency & Clock Inspection APIs
+
+```dart
+// Check if the ring buffer is enabled
+final isEnabled = SoLoud.instance.isRenderAheadEnabled;
+
+// Get the true playhead clock (engine time of the sample currently reaching the device)
+// Equals getEngineTime() when the render-ahead ring is disabled or on web.
+final playheadTime = SoLoud.instance.getPlayheadTime();
+
+// Internal software mix cushion (render-ahead ring depth plus one device period).
+// Returns Duration.zero when the ring is disabled or on web.
+final outputLatency = SoLoud.instance.getOutputLatency();
+
+// External hardware presentation latency (OS audio pipeline, HAL/driver buffers,
+// DSP, and DAC on the active route: speakers, wired headphones, USB DAC, or Bluetooth).
+// Returns Duration.zero during warm-up or when unsupported by the active backend.
+final hardwareLatency = SoLoud.instance.getHardwareOutputLatency();
+
+// Total physical delay from an engine mix quantum to the listener's ear:
+final totalDelay = outputLatency + hardwareLatency;
+```
+
+#### `getOutputLatency()` vs `getHardwareOutputLatency()`
+
+- **`getOutputLatency()`** measures SoLoud's **internal software mix cushion** (the render-ahead ring depth plus one device period). When the render-ahead ring is disabled (the default) or on web, it returns `Duration.zero`.
+- **`getHardwareOutputLatency()`** measures the **external physical path** from the moment audio samples leave SoLoud's device callback to when they are converted by the DAC and physically leave the transducer:
+  - **Android (AAudio)**: Computed from hardware presentation timestamps (`AAudioStream_getTimestamp`) against `CLOCK_MONOTONIC` using the native stream sample rate.
+  - **iOS**: Derived from `AVAudioSession.outputLatency + AVAudioSession.IOBufferDuration`.
+  - **macOS (CoreAudio)**: Derived from the active output device's `kAudioDevicePropertyLatency`, `kAudioDevicePropertySafetyOffset`, and AudioUnit latency.
+  - **Windows (WASAPI)**: Queried via `IAudioClient::GetStreamLatency`.
+  - **Web**: Queried from the active Web Audio `AudioContext` (`outputLatency + baseLatency`).
+
+## What the Ring Changes Elsewhere
+
+With the ring, a change that you make is heard after the audio that is already mixed. The pages of each feature say what that means for it:
+
+- Fades of pause, stop and seek: [Playback](/audio/playback).
+- `setPreservePitch` and its memory use: [Speed & Pitch](/audio/speed#with-the-render-ahead-ring).
+- Filter order and filter fades: [Filters & Effects](/mixing/filters#filter-order).
+- Bus visualization data: [Visualization](/mixing/visualization#mixing-bus-visualization).
+- Real-time streams, which rely on the ring: [Real-Time Streams](/advanced/realtime_streaming).
+- VST3 instruments and effects: [VST3 Plugin Hosting](/advanced/vst3_hosting#recommended-settings-for-minimum-latency).

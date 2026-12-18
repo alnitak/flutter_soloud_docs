@@ -1,142 +1,166 @@
 {
+  "$schema": "https://docs.page/schema.json",
   "name": "flutter_soloud",
   "description": "Cross-platform audio plugin for Flutter, based on SoLoud audio engine",
+  "content": {
+    "zoomImages": true
+  },
+  "tabs": [
+    { "id": "guide", "title": "Guide", "href": "/" },
+    { "id": "advanced", "title": "Advanced", "href": "/advanced" },
+    { "id": "platforms", "title": "Platforms & Build", "href": "/platforms" }
+  ],
+  "anchors": [
+    {
+      "icon": "book",
+      "title": "API reference",
+      "href": "https://pub.dev/documentation/flutter_soloud/latest/flutter_soloud/"
+    },
+    {
+      "icon": "github",
+      "title": "flutter_soloud on GitHub",
+      "href": "https://github.com/alnitak/flutter_soloud"
+    },
+    {
+      "icon": "cube",
+      "title": "flutter_soloud on pub.dev",
+      "href": "https://pub.dev/packages/flutter_soloud"
+    }
+  ],
   "sidebar": [
     {
-      "group": "Getting Started",
+      "group": "Get Started",
+      "tab": "guide",
+      "icon": "rocket",
       "pages": [
-        {
-          "title": "🎵 Overview",
-          "href": "/index"
-        }
+        { "title": "Overview", "href": "/" },
+        { "title": "Installation", "href": "/get_started/setup" },
+        { "title": "Your First Sound", "href": "/get_started/quickstart" },
+        { "title": "Core Concepts", "href": "/get_started/concepts" },
+        { "title": "Example App", "href": "/get_started/examples" }
       ]
     },
     {
-      "group": "Setup",
+      "group": "Play Sounds",
+      "tab": "guide",
+      "icon": "play",
       "pages": [
-        {
-          "title": "⚡ Installation",
-          "href": "/get_started/setup"
-        },
-        {
-          "title": "📦 Xiph Libraries & Codecs",
-          "href": "/get_started/xiph_libs"
-        },
-        {
-          "title": "🚫 Without Xiph libs",
-          "href": "/get_started/no_xiph_libs"
-        },
-        {
-          "title": "📋 Logging Setup",
-          "href": "/get_started/logging"
-        },
-        {
-          "title": "🎧 Audio Context",
-          "href": "/get_started/audio_context"
-        },
-        {
-          "title": "📜 License Info",
-          "href": "/get_started/license"
-        }
+        { "title": "Loading Audio", "href": "/audio/loading" },
+        { "title": "Supported Formats", "href": "/audio/formats" },
+        { "title": "Playback", "href": "/audio/playback" },
+        { "title": "Volume & Panning", "href": "/audio/volume" }
       ]
     },
     {
-      "group": "Basic Audio",
+      "group": "Go Further",
+      "tab": "guide",
+      "icon": "forward",
       "pages": [
-        {
-          "title": "🎵 Loading Audio",
-          "href": "/audio/loading"
-        },
-        {
-          "title": "⏯️ Playback Controls",
-          "href": "/audio/playback"
-        },
-        {
-          "title": "🔊 Volume & Panning",
-          "href": "/audio/volume"
-        }
+        { "title": "Speed & Pitch", "href": "/audio/speed" },
+        { "title": "Scheduling & Repeating", "href": "/audio/scheduling" },
+        { "title": "3D Audio", "href": "/audio/3d_audio" },
+        { "title": "Waveforms", "href": "/audio/waveforms" }
       ]
     },
     {
-      "group": "Advanced Features",
+      "group": "Mix & Effects",
+      "tab": "guide",
+      "icon": "sliders",
       "pages": [
-        {
-          "title": "🎮 3D Audio",
-          "href": "/advanced/3d_audio"
-        },
-        {
-          "title": "🌊 Waveform Generation",
-          "href": "/advanced/waveforms"
-        },
-        {
-          "title": "🔄 Audio Streaming",
-          "href": "/advanced/streaming"
-        },
-        {
-          "title": "🔄 Pull Buffer Streaming",
-          "href": "/advanced/pull_buffer_streaming"
-        },
-        {
-          "title": "⚡ Real-Time Mixer Injection",
-          "href": "/advanced/realtime_streaming"
-        },
-        {
-          "title": "🧬 Custom DSP & Generators",
-          "href": "/advanced/custom_dsp"
-        },
-        {
-          "title": "🔌 VST3 Plugin Hosting",
-          "href": "/advanced/vst3_hosting"
-        },
-        {
-          "title": "🎚️ Mixing Busses",
-          "href": "/advanced/mixing_bus"
-        },
-        {
-          "title": "🎛️ Effects & Filters",
-          "href": "/advanced/filters"
-        },
-        {
-          "title": "🔴 Output capture",
-          "href": "/advanced/mixer_output_capture"
-        }
+        { "title": "Mixing Buses", "href": "/mixing/buses" },
+        { "title": "Filters & Effects", "href": "/mixing/filters" },
+        { "title": "Visualization", "href": "/mixing/visualization" }
       ]
     },
     {
-      "group": "Audio Visualization",
+      "group": "Engine & Device",
+      "tab": "guide",
+      "icon": "gear",
       "pages": [
-        {
-          "title": "📊 FFT & Wave Data",
-          "href": "/visualization/audio_data"
-        }
+        { "title": "Output Device", "href": "/engine/output_device" },
+        { "title": "Audio Session & Interruptions", "href": "/engine/audio_session" },
+        { "title": "Logging", "href": "/engine/logging" }
       ]
     },
     {
-      "group": "Platform Specific",
+      "group": "Advanced Topics",
+      "tab": "advanced",
+      "icon": "compass",
       "pages": [
-        {
-          "title": "🌐 Web Platform",
-          "href": "/get_started/web_notes"
-        }
+        { "title": "Overview", "href": "/advanced" }
       ]
     },
     {
-      "group": "Examples",
+      "group": "Streaming",
+      "tab": "advanced",
+      "icon": "tower-broadcast",
       "pages": [
-        {
-          "title": "📚 Sample Projects",
-          "href": "/examples/samples"
-        }
+        { "title": "Streaming Overview", "href": "/advanced/streaming" },
+        { "title": "Push Buffer Streams", "href": "/advanced/push_buffer_streaming" },
+        { "title": "Pull Buffer Streams", "href": "/advanced/pull_buffer_streaming" },
+        { "title": "Real-Time Streams", "href": "/advanced/realtime_streaming" }
       ]
     },
     {
-      "group": "Contributing",
+      "group": "DSP & Plugins",
+      "tab": "advanced",
+      "icon": "wave-square",
       "pages": [
-        {
-          "title": "🤝 How to Contribute",
-          "href": "/get_started/contribute"
-        }
+        { "title": "Custom DSP", "href": "/advanced/custom_dsp" },
+        { "title": "VST3 Plugin Hosting", "href": "/advanced/vst3_hosting" }
+      ]
+    },
+    {
+      "group": "Tuning & Capture",
+      "tab": "advanced",
+      "icon": "gauge-high",
+      "pages": [
+        { "title": "Latency & Render-Ahead Ring", "href": "/advanced/latency" },
+        { "title": "Mixer Output Capture", "href": "/advanced/mixer_output_capture" }
+      ]
+    },
+    {
+      "group": "Platforms",
+      "tab": "platforms",
+      "icon": "layer-group",
+      "pages": [
+        { "title": "Platform Support", "href": "/platforms" },
+        { "title": "Web", "href": "/platforms/web" },
+        { "title": "Linux", "href": "/platforms/linux" }
+      ]
+    },
+    {
+      "group": "Build Options",
+      "tab": "platforms",
+      "icon": "screwdriver-wrench",
+      "pages": [
+        { "title": "Xiph Codecs", "href": "/platforms/xiph_libs" },
+        { "title": "Build Without Xiph", "href": "/platforms/no_xiph_libs" }
+      ]
+    },
+    {
+      "group": "Project",
+      "icon": "code-branch",
+      "pages": [
+        { "title": "Contributing", "href": "/project/contributing" },
+        { "title": "License", "href": "/project/license" }
       ]
     }
-  ]
+  ],
+  "redirects": {
+    "/get_started/web_notes": "/platforms/web",
+    "/get_started/xiph_libs": "/platforms/xiph_libs",
+    "/get_started/no_xiph_libs": "/platforms/no_xiph_libs",
+    "/get_started/audio_context": "/engine/audio_session",
+    "/get_started/logging": "/engine/logging",
+    "/get_started/license": "/project/license",
+    "/get_started/contribute": "/project/contributing",
+    "/examples/samples": "/get_started/examples",
+    "/examples/realtime_audio": "/get_started/examples",
+    "/advanced/3d_audio": "/audio/3d_audio",
+    "/advanced/waveforms": "/audio/waveforms",
+    "/advanced/mixing_bus": "/mixing/buses",
+    "/advanced/filters": "/mixing/filters",
+    "/visualization/audio_data": "/mixing/visualization"
+  }
 }

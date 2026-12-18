@@ -1,28 +1,42 @@
 ---
-title: Effects & Filters
+title: Filters & Effects
 description: Learn how to use audio effects and filters
 ---
 
 ## Overview
 
-*flutter_soloud* provides various audio effects and filters that can be applied globally to all sounds, to mixing buses, or individually to specific sound sources. All three work on every platform, Web included. Before 5.7.0, filters on a single sound threw `SoLoudFilterForSingleSoundOnWebDartException` on Web: the exception is deprecated and no longer thrown.
+*flutter_soloud* provides various audio effects and filters that can be applied globally to all sounds, to mixing buses, or individually to specific sound sources. All three work on every platform, Web included. Before 5.6.1, filters on a single sound threw `SoLoudFilterForSingleSoundOnWebDartException` on Web: the exception is deprecated and no longer thrown.
+
+A filter processes the audio of the scope it is activated on:
+
+| Scope | Filters | Processes |
+|---|---|---|
+| Global | `SoLoud.instance.filters` | All audio output |
+| Mixing bus | `bus.filters` | All sounds on the bus |
+| Single sound | `sound.filters` | The voices of that sound. A parameter needs the handle of the voice |
 
 ## Available Filters
 
-- `echoFilter` - Echo/delay effect [SoLoud documentation](https://solhsa.com/soloud/echofilter.html)
-- `freeverbFilter` - High quality reverb effect [SoLoud documentation](https://solhsa.com/soloud/freeverbfilter.html)
-- `biquadResonantFilter` (on sounds and buses the old name `biquadFilter` still works but is deprecated) - Multi-mode filter (lowpass, highpass, bandpass) [SoLoud documentation](https://solhsa.com/soloud/biquadfilter.html)
-- `bassBoostFilter` - Low frequency enhancement [SoLoud documentation](https://solhsa.com/soloud/bassboostfilter.html)
-- `flangerFilter` - Classic modulation effect [SoLoud documentation](https://solhsa.com/soloud/flangerfilter.html)
-- `waveShaperFilter` - Audio distortion/wave shaping [SoLoud documentation](https://solhsa.com/soloud/waveshaperfilter.html)
-- `lofiFilter` - Bit depth and sample rate reduction [SoLoud documentation](https://solhsa.com/soloud/lofifilter.html)
-- `robotizeFilter` - Voice modulation effect [SoLoud documentation](https://solhsa.com/soloud/robotizefilter.html)
-- `parametricEqFilter` - N-band parametric equalizer (Gaussian bell curve response with gain, frequency, and Q controls) [flutter_soloud source](https://github.com/alnitak/flutter_soloud/blob/main/src/filters/parametric_eq_filter.cpp)
-- `pitchShiftFilter` - Change pitch without affecting speed [flutter_soloud source](https://github.com/alnitak/flutter_soloud/blob/main/src/filters/pitch_shift_filter.cpp#L16). On a single sound, `timeStretch(handle, speed)` changes the speed and keeps the pitch, heard late: 120 ms at speed 1, 240 ms at 0.5x, 60 ms at 2x. The `preservePitch` of the plays, and `setPreservePitch` on a sound that already plays, do the same without a filter and without the delay: `PreservePitchMode.speech` for speech, and `PreservePitchMode.music` for music, which keeps chords and high notes cleaner (see [Playback Speed](/audio/playback#speed-without-a-change-of-pitch)). Do not use both on the same sound: with the pitch kept, `timeStretch` moves the pitch, an octave down at 2x.
-- `compressorFilter` - Dynamic range compression [flutter_soloud source](https://github.com/alnitak/flutter_soloud/blob/main/src/filters/compressor.cpp#L24)
-- `limiterFilter` - Peak volume control [flutter_soloud source](https://github.com/alnitak/flutter_soloud/blob/main/src/filters/limiter.cpp#L20)
-- `amplitudeModulatorFilter` - Multi-waveform ring modulator / amplitude modulator (`input * carrier(2π * frequency * t)` with Sine, Triangle, Square, and Saw waveforms) [flutter_soloud source](https://github.com/alnitak/flutter_soloud/blob/main/src/filters/amplitude_modulator_filter.cpp)
-- `customFilter(int slotIndex)` - User-programmable synchronous DSP filter supporting up to **8 independent instances (`slotIndex: 0..7`) per scope** with `wet` (`param[0]`) and up to 15 user parameters (`param(1)`..`param(15)`) configured with `CustomFilterParamSpec`, and automatic `wet = 0` hard bypass. See [Custom DSP & Audio Generators](/advanced/custom_dsp).
+| Filter | Effect | Reference |
+|---|---|---|
+| `echoFilter` | Echo/delay effect | [SoLoud documentation](https://solhsa.com/soloud/echofilter.html) |
+| `freeverbFilter` | High quality reverb effect | [SoLoud documentation](https://solhsa.com/soloud/freeverbfilter.html) |
+| `biquadResonantFilter` | Multi-mode filter (lowpass, highpass, bandpass) | [SoLoud documentation](https://solhsa.com/soloud/biquadfilter.html) |
+| `bassBoostFilter` | Low frequency enhancement | [SoLoud documentation](https://solhsa.com/soloud/bassboostfilter.html) |
+| `flangerFilter` | Classic modulation effect | [SoLoud documentation](https://solhsa.com/soloud/flangerfilter.html) |
+| `waveShaperFilter` | Audio distortion/wave shaping | [SoLoud documentation](https://solhsa.com/soloud/waveshaperfilter.html) |
+| `lofiFilter` | Bit depth and sample rate reduction | [SoLoud documentation](https://solhsa.com/soloud/lofifilter.html) |
+| `robotizeFilter` | Voice modulation effect | [SoLoud documentation](https://solhsa.com/soloud/robotizefilter.html) |
+| `parametricEqFilter` | N-band parametric equalizer (Gaussian bell curve response with gain, frequency, and Q controls) | [flutter_soloud source](https://github.com/alnitak/flutter_soloud/blob/main/src/filters/parametric_eq_filter.cpp) |
+| `pitchShiftFilter` | Change pitch without affecting speed | [flutter_soloud source](https://github.com/alnitak/flutter_soloud/blob/main/src/filters/pitch_shift_filter.cpp#L16) |
+| `compressorFilter` | Dynamic range compression | [flutter_soloud source](https://github.com/alnitak/flutter_soloud/blob/main/src/filters/compressor.cpp#L24) |
+| `limiterFilter` | Peak volume control | [flutter_soloud source](https://github.com/alnitak/flutter_soloud/blob/main/src/filters/limiter.cpp#L20) |
+| `amplitudeModulatorFilter` | Multi-waveform ring modulator / amplitude modulator (`input * carrier(2π * frequency * t)` with Sine, Triangle, Square, and Saw waveforms) | [flutter_soloud source](https://github.com/alnitak/flutter_soloud/blob/main/src/filters/amplitude_modulator_filter.cpp) |
+| `customFilter(int slotIndex)` | User-programmable synchronous DSP filter | [Custom DSP & Audio Generators](/advanced/custom_dsp) |
+
+- `biquadResonantFilter`: on sounds and buses the old name `biquadFilter` still works but is deprecated.
+- `pitchShiftFilter`: On a single sound, `timeStretch(handle, speed)` changes the speed and keeps the pitch, heard late: 120 ms at speed 1, 240 ms at 0.5x, 60 ms at 2x. The `preservePitch` of the plays, and `setPreservePitch` on a sound that already plays, do the same without a filter and without the delay: `PreservePitchMode.speech` for speech, and `PreservePitchMode.music` for music, which keeps chords and high notes cleaner (see [Playback Speed](/audio/speed#speed-without-a-change-of-pitch)). Do not use both on the same sound: with the pitch kept, `timeStretch` moves the pitch, an octave down at 2x.
+- `customFilter(int slotIndex)`: a filter supporting up to **8 independent instances (`slotIndex: 0..7`) per scope** with `wet` (`param[0]`) and up to 15 user parameters (`param(1)`..`param(15)`) configured with `CustomFilterParamSpec`, and automatic `wet = 0` hard bypass.
 
 <Info>
 - *freeverb* supports only 2 channels. When using *freeverb* as a global filter, the engine should be initialized using the default 2 channels, and when using it as a sound filter it must be applied to 2-channel sounds.
@@ -69,13 +83,16 @@ filters.echoFilter.decay.oscillateFilterParameter(
 - A value outside the parameter's `min`..`max` range, or NaN, is not applied: a warning is logged and the parameter keeps its value. `fadeFilterParameter` and `oscillateFilterParameter` throw an `ArgumentError` for NaN or infinite values.
 - Parameters can be set, read, faded or oscillated only while the filter is active: otherwise they throw `SoLoudFilterNotFoundException`. An invalid parameter index throws `SoLoudInvalidParameterException`.
 - A parameter of a sound's filter needs the handle of the voice (`sound.filters.echoFilter.wet(soundHandle: handle)`): without it, it throws an `ArgumentError`.
-- Since 5.5.3 a `seek` of a sound makes its filters drop the audio from before the seek they still hold: `pitchShiftFilter` plays it about 120 ms late, and `parametricEqFilter`, `limiterFilter`, `flangerFilter` and `bassBoostFilter` hold less by default. The tail of an echo or a reverb goes on. A custom filter or a VST3 effect is not told of the seek, and the filters of a bus and the global ones are not touched.
-- Since 5.5.3 a sound that ends plays what its filters still hold first, so it ends that much later than its length: about 120 ms with `pitchShiftFilter` (at another speed 120 ms divided by the speed: 240 ms at 0.5x, 60 ms at 2x), the look-ahead with `limiterFilter`. `getPosition` stays at the end meanwhile. The tail of an echo or a reverb fades out with the sound: to let it ring, put the filter on a [mixing bus](/advanced/mixing_bus) and play the sound there.
+- Since 5.6.0 a `seek` of a sound makes its filters drop the audio from before the seek they still hold: `pitchShiftFilter` plays it about 120 ms late, and `parametricEqFilter`, `limiterFilter`, `flangerFilter` and `bassBoostFilter` hold less by default. The tail of an echo or a reverb goes on. A custom filter or a VST3 effect is not told of the seek, and the filters of a bus and the global ones are not touched.
+- Since 5.6.0 a sound that ends plays what its filters still hold first, so it ends that much later than its length: about 120 ms with `pitchShiftFilter` (at another speed 120 ms divided by the speed: 240 ms at 0.5x, 60 ms at 2x), the look-ahead with `limiterFilter`. `getPosition` stays at the end meanwhile. The tail of an echo or a reverb fades out with the sound: to let it ring, put the filter on a [mixing bus](/mixing/buses) and play the sound there.
 </Info>
 
 ## Filter Order
 
 The active filters of a scope (global, a mixing bus, or a sound) process the audio one after the other, in the order of their `index`, `0` first. `activate()` adds a filter last, so by default the order is the order of activation.
+
+<Image theme="light" zoom src="/img/diagrams/filter_chain.light.svg" alt="Three filters of one scope process the audio one after the other, in the order of their index: the equalizer at index 0, the echo at index 1, the limiter at index 2. The filters of the sound come before those of its bus, and the global filters come last." caption="The filters of a scope run in the order of their index, and the scopes follow the path of the sound" />
+<Image theme="dark" zoom src="/img/diagrams/filter_chain.dark.svg" alt="Three filters of one scope process the audio one after the other, in the order of their index: the equalizer at index 0, the echo at index 1, the limiter at index 2. The filters of the sound come before those of its bus, and the global filters come last." caption="The filters of a scope run in the order of their index, and the scopes follow the path of the sound" />
 
 Since 5.5.0 a filter can take a position when it is activated, and an active filter can be moved:
 
@@ -109,7 +126,7 @@ filters.echoFilter.moveTo(0);                  // echo, equalizer, limiter
 
 ## Turning a Filter On and Off Without a Click
 
-`activate()` and `deactivate()` switch the filter at once: what is playing jumps from the unfiltered to the filtered sound, or back, and the jump is often heard as a click. Since 5.5.3 both take a `fade`: the filter fades in, or fades out before it is removed.
+`activate()` and `deactivate()` switch the filter at once: what is playing jumps from the unfiltered to the filtered sound, or back, and the jump is often heard as a click. Since 5.6.0 both take a `fade`: the filter fades in, or fades out before it is removed.
 
 ```dart
 final echo = SoLoud.instance.filters.echoFilter;
@@ -132,7 +149,7 @@ await echo.deactivate(fade: const Duration(milliseconds: 20));
 - With the render-ahead ring (`renderAheadFrames` in `init`) the fade starts after the audio that is already mixed.
 
 <Info>
-`deactivate` returned nothing before 5.5.3. Without `fade` the filter is removed before the method returns and the future needs no `await`. Projects that enable the `unawaited_futures` lint get a warning: add `await`, or wrap the call in `unawaited(...)`.
+`deactivate` returned nothing before 5.6.0. Without `fade` the filter is removed before the method returns and the future needs no `await`. Projects that enable the `unawaited_futures` lint get a warning: add `await`, or wrap the call in `unawaited(...)`.
 </Info>
 
 ## Common Filter Examples

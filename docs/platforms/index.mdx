@@ -1,0 +1,60 @@
+---
+title: Platform Support
+description: The platforms flutter_soloud runs on, their minimum versions, audio backends and limits
+---
+
+flutter_soloud runs on Android, iOS, macOS, Windows, Linux and the web, with the same Dart API. This page lists what each platform needs and where it differs.
+
+## Minimum Versions
+
+| Platform | Minimum version |
+|---|---|
+| Android | API level 21 |
+| iOS | 13.0 |
+| macOS | 10.15 |
+| Windows | Any |
+| Linux | Any |
+| Web | Chrome 91, Edge 91, Firefox 89, Safari 16.4, iOS 16.4 |
+
+## Audio Backends
+
+The engine reaches the audio system of each platform through [miniaudio](https://miniaud.io/):
+
+- **Apple (macOS/iOS)**: Uses `miniaudio` with CoreAudio / AVFAudio.
+- **Linux**: On Linux, `flutter_soloud` uses `miniaudio` with support for ALSA, PulseAudio, and JACK backends. By default, it prioritizes ALSA, then PulseAudio, then JACK (`LinuxAudioBackend.auto`). You can choose or switch the backend at runtime via `SoLoud.instance.setLinuxAudioBackend(LinuxAudioBackend backend)` or by passing `linuxAudioBackend` to `SoLoud.instance.init()`.
+- **Windows**: Uses `miniaudio` with WASAPI.
+- **Android**: The default audio backend is `miniaudio`, which will automatically select the appropriate audio backend based on your Android version:
+  - AAudio with Android 11.0 and newer.
+  - OpenSL|ES for older Android versions.
+- **Web**: The engine is compiled to WebAssembly and plays through an `AudioWorklet` or a `ScriptProcessorNode`: see [Web](/platforms/web#two-wasm-builds-audioworklet-when-possible).
+
+## What Differs by Platform
+
+| Feature | Where it differs |
+|---|---|
+| Setup | The web needs a script tag in `index.html`, and Linux needs an audio library of the system: see [Installation](/get_started/setup#platform-setup) |
+| M4A, MP4, AAC, AC-3 and E-AC-3 | Decoded by the operating system. On Linux they need FFmpeg, and AC-3 and E-AC-3 do not work on the web: see [Supported Formats](/audio/formats#limits) |
+| `loadFile` | Not supported on the web: see [Loading Audio](/audio/loading#from-files) |
+| Render-ahead ring | Native platforms only: see [Latency & the Render-Ahead Ring](/advanced/latency) |
+| VST3 plugin hosting | macOS, Windows and Linux only: see [VST3 Plugin Hosting](/advanced/vst3_hosting) |
+| Audio backend selection | Linux only: see [Linux](/platforms/linux#audio-backend-selection) |
+| Custom audio sources and custom filters | On the web, those that use a `webJsFunctionName` work only with the single-threaded build: see [Web](/platforms/web#forcing-the-single-threaded-build) |
+
+## Platform Pages
+
+<CardGroup cols={2}>
+  <Card title="Web" icon="globe" href="/platforms/web">
+    The two WebAssembly builds, COOP/COEP headers, loading on the web and browser codecs.
+  </Card>
+  <Card title="Linux" icon="linux" href="/platforms/linux">
+    Audio backends, FFmpeg for the extended formats and VST3 editor windows.
+  </Card>
+  <Card title="Xiph codecs" icon="cubes" href="/platforms/xiph_libs">
+    How the Ogg, Vorbis, Opus and FLAC libraries are built and linked.
+  </Card>
+  <Card title="Build without Xiph" icon="scissors" href="/platforms/no_xiph_libs">
+    Leave the Xiph libraries out to make the app smaller.
+  </Card>
+</CardGroup>
+
+For the audio session of iOS and Android (interruptions, ducking, the silent switch), see [Audio Session & Interruptions](/engine/audio_session).

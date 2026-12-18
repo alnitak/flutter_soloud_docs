@@ -1,0 +1,49 @@
+---
+title: Advanced Topics
+description: Streaming, custom DSP, VST3 plugins, latency tuning and capture of the mixer output
+---
+
+The [Guide](/) covers what most apps need: loading, playing, mixing and effects. The pages here are for apps that make or receive audio while it plays, run their own DSP code, or need the lowest latency.
+
+## Streaming
+
+Play audio that is not a complete file when playback starts.
+
+<CardGroup cols={2}>
+  <Card title="Streaming overview" icon="tower-broadcast" href="/advanced/streaming">
+    The three streaming APIs and how to choose among them.
+  </Card>
+  <Card title="Push buffer streams" icon="arrow-right-to-bracket" href="/advanced/push_buffer_streaming">
+    You push chunks as they arrive: web radio, WebSockets, speech APIs, generated PCM.
+  </Card>
+  <Card title="Pull buffer streams" icon="arrow-right-from-bracket" href="/advanced/pull_buffer_streaming">
+    The engine asks for data when it needs it: very large files, byte ranges, encrypted sources.
+  </Card>
+  <Card title="Real-time streams" icon="bolt" href="/advanced/realtime_streaming">
+    Raw PCM injected into the mixer with the lowest latency: synthesizers, instruments, emulators.
+  </Card>
+</CardGroup>
+
+## DSP and Plugins
+
+Run code inside the audio callback.
+
+<CardGroup cols={2}>
+  <Card title="Custom DSP" icon="wave-square" href="/advanced/custom_dsp">
+    Your own audio generators and filters, called synchronously by the audio thread.
+  </Card>
+  <Card title="VST3 plugin hosting" icon="plug" href="/advanced/vst3_hosting">
+    Host VST3 effects and instruments on macOS, Windows and Linux.
+  </Card>
+</CardGroup>
+
+## Tuning and Capture
+
+<CardGroup cols={2}>
+  <Card title="Latency and the render-ahead ring" icon="gauge-high" href="/advanced/latency">
+    Choose the buffer sizes of `init()` and use the render-ahead ring.
+  </Card>
+  <Card title="Mixer output capture" icon="circle-dot" href="/advanced/mixer_output_capture">
+    Get the mixed output as a stream, to record or send it.
+  </Card>
+</CardGroup>
