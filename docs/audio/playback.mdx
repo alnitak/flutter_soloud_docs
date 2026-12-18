@@ -524,7 +524,7 @@ final speed = SoLoud.instance.getRelativePlaySpeed(handle);
 ```
 
 <Info>
-`setRelativePlaySpeed()` and the `volume`, `pan` and `scale` arguments of the `play*` methods throw `ArgumentError` for NaN or infinite values.
+`setRelativePlaySpeed()` and the `volume`, `pan` and `scale` arguments of the `play*` methods throw `ArgumentError` for NaN or infinite values. `setRelativePlaySpeed()` and `scale` raise a speed below 0.05, 0 and negative values included, to 0.05; `fadeRelativePlaySpeed()` and `oscillateRelativePlaySpeed()` have no such floor.
 </Info>
 
 ### Speed without a change of pitch
