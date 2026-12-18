@@ -122,6 +122,7 @@ Components, and when to use each:
 | `<CardGroup>` / `<Card>` | Links to other pages on a landing page (home, `advanced/index`, `platforms/index`) or as next steps. Not inside reference text. |
 | A table | Parameters, methods, and comparisons between options. A cell is a phrase or a sentence: longer text goes in a section below the table. |
 | `<Image>` | A diagram with a light and a dark version (see below). |
+| `<YouTube id="...">` | A video that shows a feature at work. The `id` is the `v` parameter of the video's address. Put a sentence before it that says what the video shows. |
 
 ```mdx
 <Info>
