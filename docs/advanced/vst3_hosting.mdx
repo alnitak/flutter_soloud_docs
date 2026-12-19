@@ -1,6 +1,6 @@
 ---
 title: VST3 Plugin Hosting
-description: Host external 64-bit native .vst3 audio effects and virtual instruments on macOS, Windows, and Linux
+description: Host 64-bit VST3 audio effects and virtual instruments in a Flutter desktop app on macOS, Windows and Linux with flutter_soloud
 ---
 
 `flutter_soloud` includes an opt-in desktop **VST3 Plugin Host** (`Vst3Host`, `Vst3EffectPlugin`, and `Vst3InstrumentPlugin`) built on top of SoLoud's synchronous [Custom DSP & Generators](/advanced/custom_dsp) architecture (`CustomFilterSlot` and `CustomAudioSource`).
@@ -17,8 +17,12 @@ With VST3 hosting enabled on **macOS**, **Windows**, and **Linux**, your Flutter
 <Warning>
 **Desktop-Only & Opt-In Licensing:**
 - **Platform Support:** VST3 hosting is supported exclusively on **macOS** (`x86_64` + `arm64` Universal), **Windows** (`x64` + `arm64`), and **Linux** (`x64` + `arm64`). On Android, iOS, and Web, `Vst3Host().isSupported` returns `false`.
-- **Licensing:** By default (`enable_vst3: false`), `flutter_soloud` contains only code under permissive licenses (**MIT, zlib, BSD and Apache 2.0**, see [License](/get_started/license)) and does not download or link any Steinberg code. Setting `enable_vst3: true` downloads and links the prebuilt **Steinberg VST3 Hosting SDK** from [`flutter_soloud_prebuilds`](https://github.com/alnitak/flutter_soloud_prebuilds), which is under the **MIT License**. If your app shows the VST name or logo, it must follow Steinberg's [VST usage guidelines](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST+3+Licensing/Index.html).
+- **Licensing:** By default (`enable_vst3: false`), `flutter_soloud` contains only code under permissive licenses (**MIT, zlib, BSD and Apache 2.0**, see [License](/project/license)) and does not download or link any Steinberg code. Setting `enable_vst3: true` downloads and links the prebuilt **Steinberg VST3 Hosting SDK** from [`flutter_soloud_prebuilds`](https://github.com/alnitak/flutter_soloud_prebuilds), which is under the **MIT License**. If your app shows the VST name or logo, it must follow Steinberg's [VST usage guidelines](https://steinbergmedia.github.io/vst3_dev_portal/pages/VST+3+Licensing/Index.html).
 </Warning>
+
+This video shows VST3 hosting at work, together with the real-time synth, the MIDI DAW and the DSP filters made with `flutter_soloud` 5.3 and [`soundfont_kit`](https://github.com/alnitak/soundfont_kit) 1.2:
+
+<YouTube id="GI5kAZMpT4s" />
 
 ---
 
@@ -81,23 +85,29 @@ If `GDK_BACKEND=x11` is omitted on Linux, audio DSP, MIDI processing, and parame
 
 ### Recommended Settings for Minimum Latency
 
-To get the lowest possible latency when playing a VST3 instrument or running effects:
+A plugin runs inside the mix, and the engine cannot save its state. So, unlike a sound started with `play()`, what a plugin plays is not mixed again into the audio that is already in the [render-ahead ring](/advanced/latency): a note waits for the next mix buffer (up to one `bufferSize`) and is then heard after the audio already mixed (`renderAheadFrames`). Both sizes add to the delay, so use smaller ones than in other apps:
 
 ```dart
-// Standard Low-Latency Setup (5.3 ms buffer latency at 48 kHz):
+// Recommended: a buffer and a ring of 1024 frames (21 ms each at 48 kHz).
+// The mix runs on the render thread of the ring, so one slow mix of a
+// plugin does not interrupt the output.
+await SoLoud.instance.init(
+  sampleRate: 48000,
+  bufferSize: 1024,
+  renderAheadFrames: 1024,
+  devicePeriodFrames: 256,
+);
+
+// The lowest delay, for light plugins: a small buffer without the ring
+// (5.3 ms at 48 kHz). The plugins then run in the callback of the output
+// device, with that time for each buffer.
 await SoLoud.instance.init(
   sampleRate: 48000,
   bufferSize: 256,
 );
-
-// Or Retroactive Lookahead (low latency with high CPU safety margin):
-await SoLoud.instance.init(
-  sampleRate: 48000,
-  bufferSize: 4096,
-  renderAheadFrames: 4096,
-  devicePeriodFrames: 256,
-);
 ```
+
+With the default `bufferSize` of 2048, or a larger one, the notes of an instrument are heard late. [Latency & the Render-Ahead Ring](/advanced/latency#recommended-settings) has the settings for the other kinds of app.
 
 ---
 
@@ -141,7 +151,12 @@ import 'package:flutter_soloud/flutter_soloud.dart';
 
 Future<void> hostVst3Effect() async {
   final soloud = SoLoud.instance;
-  await soloud.init(sampleRate: 48000, bufferSize: 512);
+  await soloud.init(
+    sampleRate: 48000,
+    bufferSize: 1024,
+    renderAheadFrames: 1024,
+    devicePeriodFrames: 256,
+  );
 
   final vstHost = Vst3Host();
   if (!vstHost.isSupported) return;
@@ -182,7 +197,7 @@ Future<void> hostVst3Effect() async {
 
 <Warning>
 **Global or Mixing Bus Scope Only:**
-VST3 effect instances hold stateful C++ delay lines, reverb tails, and editor controllers that belong to a single signal chain. Therefore, pass `Vst3Host.loadEffect` a **Global** (`SoLoud.instance.filters.customFilters[i]`) or **Mixing Bus** (`bus.filters.customFilters[i]`) slot. A single-sound filter slot (`sound.filters.customFilters[i]`) throws an `ArgumentError`. To process a specific set of voices through a VST3 effect, route those voices through a [Mixing Bus](/advanced/mixing_bus).
+VST3 effect instances hold stateful C++ delay lines, reverb tails, and editor controllers that belong to a single signal chain. Therefore, pass `Vst3Host.loadEffect` a **Global** (`SoLoud.instance.filters.customFilters[i]`) or **Mixing Bus** (`bus.filters.customFilters[i]`) slot. A single-sound filter slot (`sound.filters.customFilters[i]`) throws an `ArgumentError`. To process a specific set of voices through a VST3 effect, route those voices through a [Mixing Bus](/mixing/buses).
 </Warning>
 
 ### Sample-Accurate Parameter Fades & LFO Oscillation
@@ -222,7 +237,12 @@ import 'package:flutter_soloud/flutter_soloud.dart';
 
 Future<void> hostVst3Instrument() async {
   final soloud = SoLoud.instance;
-  await soloud.init(sampleRate: 48000, bufferSize: 512);
+  await soloud.init(
+    sampleRate: 48000,
+    bufferSize: 1024,
+    renderAheadFrames: 1024,
+    devicePeriodFrames: 256,
+  );
 
   final vstHost = Vst3Host();
   if (!vstHost.isSupported) return;

@@ -1,23 +1,16 @@
 ---
 title: 3D Audio
-description: Learn how to use positional audio features
+description: "Position sounds in 3D space with flutter_soloud: listener and source positions, distance attenuation and the Doppler effect"
 ---
 
 ## Overview
 
-3D audio allows you to position sounds in 3D space, creating immersive audio experiences. The coordinate system is right-handed:
+3D audio allows you to position sounds in 3D space, creating immersive audio experiences. Every sound has a position and a velocity, and so has the listener: the engine pans the sound, lowers its volume with the distance and shifts its pitch (Doppler effect) from where the sound is and how it moves, as the listener hears it.
 
-```text
-          Y
-          ^
-          |
-          |
-          |
-          --------> X
-         /
-        /
-       Z
-```
+<Image theme="light" zoom src="/img/diagrams/3d_listener.light.svg" alt="A listener at the origin of the X, Y and Z axes, with its at and up vectors, and a sound source with a position and a velocity. Closer than the minimum distance the source plays at full volume; between the minimum and the maximum distance its volume follows the attenuation model." caption="The listener, a source and the distances that the attenuation uses" />
+<Image theme="dark" zoom src="/img/diagrams/3d_listener.dark.svg" alt="A listener at the origin of the X, Y and Z axes, with its at and up vectors, and a sound source with a position and a velocity. Closer than the minimum distance the source plays at full volume; between the minimum and the maximum distance its volume follows the attenuation model." caption="The listener, a source and the distances that the attenuation uses" />
+
+The coordinate system is right-handed: in the diagram X points to the right, Y points up and Z points towards the viewer.
 
 ## Basic 3D Playback
 
@@ -58,11 +51,11 @@ SoLoud.instance.set3dSourcePosition(burst, enemy.x, enemy.y, enemy.z);
 SoLoud.instance.stopRepeating(burst);
 ```
 
-A Doppler shift changes the cadence together with the pitch, as it would for a real moving source. See [Repeating a sound](/audio/playback#repeating-a-sound-repeatevery) for the details and the limits.
+A Doppler shift changes the cadence together with the pitch, as it would for a real moving source. See [Repeating a Sound](/audio/scheduling#repeating-a-sound-repeatevery) for the details and the limits.
 
-### Speed without a change of pitch
+### Speed Without a Change of Pitch
 
-`play3d`, `play3dClocked` and `play3dScheduled` take `preservePitch`, as their 2D versions do: the sound keeps its pitch from its first sample, and the speed set with `scale` changes only how fast it plays. The Doppler effect still changes the pitch. See [Speed without a change of pitch](/audio/playback#speed-without-a-change-of-pitch).
+`play3d`, `play3dClocked` and `play3dScheduled` take `preservePitch`, as their 2D versions do: the sound keeps its pitch from its first sample, and the speed set with `scale` changes only how fast it plays. The Doppler effect still changes the pitch. See [Speed Without a Change of Pitch](/audio/speed#speed-without-a-change-of-pitch).
 
 ## Listener Control
 
@@ -134,10 +127,18 @@ SoLoud.instance.set3dSourceAttenuation(
 By default a source uses `NO_ATTENUATION` with a rolloff factor of 1, and minimum and maximum distances of 1 and 1000000, so a 3D sound does not get quieter with distance until you set an attenuation model.
 
 Available attenuation models:
-- `0`: NO_ATTENUATION - No distance attenuation
-- `1`: INVERSE_DISTANCE - 1/distance attenuation
-- `2`: LINEAR_DISTANCE - Linear distance attenuation
-- `3`: EXPONENTIAL_DISTANCE - Exponential distance attenuation
+
+| Value | Model | Volume at distance `d` |
+|---|---|---|
+| `0` | NO_ATTENUATION - No distance attenuation | `1` |
+| `1` | INVERSE_DISTANCE - 1/distance attenuation | `min / (min + rolloff * (d - min))` |
+| `2` | LINEAR_DISTANCE - Linear distance attenuation | `1 - rolloff * (d - min) / (max - min)` |
+| `3` | EXPONENTIAL_DISTANCE - Exponential distance attenuation | `(d / min) ^ -rolloff` |
+
+`d` is the distance between the source and the listener, kept between the minimum and the maximum distance: closer than the minimum the sound plays at full volume, and beyond the maximum it gets no quieter.
+
+<Image theme="light" zoom src="/img/diagrams/3d_attenuation.light.svg" alt="The volume of a source against its distance for the three attenuation models, with a minimum distance of 1, a maximum distance of 10 and a rolloff factor of 1: the inverse model falls quickly and then slowly, the linear model falls to zero at the maximum distance, the exponential model is the same as the inverse one with a rolloff factor of 1." caption="The attenuation models with a minimum distance of 1, a maximum distance of 10 and a rolloff factor of 1" />
+<Image theme="dark" zoom src="/img/diagrams/3d_attenuation.dark.svg" alt="The volume of a source against its distance for the three attenuation models, with a minimum distance of 1, a maximum distance of 10 and a rolloff factor of 1: the inverse model falls quickly and then slowly, the linear model falls to zero at the maximum distance, the exponential model is the same as the inverse one with a rolloff factor of 1." caption="The attenuation models with a minimum distance of 1, a maximum distance of 10 and a rolloff factor of 1" />
 
 ## Defaults of a Sound
 

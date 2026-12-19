@@ -1,6 +1,6 @@
 ---
 title: Pull Buffer Streaming
-description: Stream large audio files on demand with bounded memory
+description: Stream very large or remote audio files on demand with setPullBufferStream, with a fixed amount of decoded audio in memory
 ---
 
 ## Overview
@@ -15,7 +15,7 @@ This is useful for:
 
 The pull buffer maintains a fixed-size circular buffer of decoded audio. When the decoded data ahead of the playhead falls below a configured threshold, the engine calls `onMoreDataIsNeeded` to request the next chunk of encoded data. You then supply the chunk with `addPullBufferDataStream`. The engine automatically detects the end of the stream when the sequential feed reaches `audioSizeBytes`, so you do not need to manually mark the stream as ended.
 
-![pullBuffer](https://github.com/alnitak/flutter_soloud_docs/raw/main/img/pull_buffer_single_bar_v6.gif)
+![A pull buffer stream while it plays: the decoded buffer is a window that moves forward over the whole audio, a little ahead of the play position](/img/pull_buffer_single_bar_v6.gif)
 
 ## Basic Usage
 
@@ -51,7 +51,7 @@ No explicit end-of-stream call is needed. When the engine has received enough se
 | Method | Purpose |
 |--------|---------|
 | `setPullBufferStream` | Creates a pull buffer stream. Requires the total audio size, the circular buffer size, and a trigger position. |
-| `addPullBufferDataStream` | Feeds a chunk of encoded data into the stream. `offset` is the byte offset of the chunk in the original stream: pass the one `onMoreDataIsNeeded` gave. Since 5.5.3 a chunk whose offset the stream no longer waits for, such as one requested before a seek that arrives after it, is dropped without an error. `0` is an offset like any other: the stream asks for it at the start, after a seek to the start and when a looping sound starts again. Without `offset` the chunk is appended as the next one, wherever it comes from. A negative `offset` throws an `ArgumentError`. <br/>Before 5.5.3 `offset` was not nullable and `0` appended the chunk. The engine decodes it and writes the decoded samples into the circular buffer. When the sequential data reaches `audioSizeBytes`, the stream ends automatically. Throws a `SoLoudCppException` if the data cannot be added (on all platforms, Web included; on Web, when called synchronously inside `onMoreDataIsNeeded`, the data is added after the callback returns and an error is only logged). |
+| `addPullBufferDataStream` | Feeds a chunk of encoded data into the stream. See [Adding Data](#adding-data-addpullbufferdatastream). |
 | `getPullBufferTimeRange` | Returns a record `(error, startTime, endTime)` with the decoded time range (as `Duration`s) currently in the circular buffer. The playhead is usually near the start of this range. |
 | `resetPullBufferStream` | Resets the pull buffer stream. |
 
@@ -66,9 +66,28 @@ No explicit end-of-stream call is needed. When the engine has received enough se
 | `sampleRate`, `channels` | Used for raw PCM only (defaults 44100 and `Channels.stereo`); ignored with `BufferType.auto`. |
 | `autoDispose` | If `true`, the source is disposed automatically when all its handles have finished playing. Default `false`. |
 | `onMoreDataIsNeeded` | Callback invoked when the engine needs more encoded data. It receives the requested byte `offset`. |
-| `onBuffering` | Optional callback, with the handle and the decoded audio still buffered, in seconds. Called with `isBuffering = true` when the sound runs out of decoded audio, or nearly, before the end of the stream: the sound pauses and its position holds until enough audio is buffered again (half a second, or less with a small buffer or at the end of the stream), then it resumes and the callback is called with `isBuffering = false`. A sound played before its first data starts with such a wait. A pause by the user during the wait holds: the sound stays paused, and the end of the wait is still reported. <br/>Before 5.5.3 a short wait was often not reported, and the position kept running through the silence, even past the end of the sound. <br/>Since 5.5.3 the sound fades out before the stream pauses to buffer or runs out of data, and fades in when it goes on, also after a seek to a part that is not decoded yet. |
+| `onBuffering` | Optional callback, with the handle and the decoded audio still buffered, in seconds. See [Buffering](#buffering-onbuffering). |
 | `onMetadata` | Optional callback for metadata discovered during decoding. |
 | `onAudioDuration` | Optional callback called once with the total audio duration in seconds, when it has been determined (also for PCM formats, Web included). |
+
+### Adding Data: `addPullBufferDataStream`
+
+`offset` is the byte offset of the chunk in the original stream: pass the one `onMoreDataIsNeeded` gave.
+
+- Since 5.6.0 a chunk whose offset the stream no longer waits for, such as one requested before a seek that arrives after it, is dropped without an error.
+- `0` is an offset like any other: the stream asks for it at the start, after a seek to the start and when a looping sound starts again.
+- Without `offset` the chunk is appended as the next one, wherever it comes from.
+- A negative `offset` throws an `ArgumentError`.
+- Before 5.6.0 `offset` was not nullable and `0` appended the chunk.
+
+The engine decodes the chunk and writes the decoded samples into the circular buffer. When the sequential data reaches `audioSizeBytes`, the stream ends automatically. Throws a `SoLoudCppException` if the data cannot be added (on all platforms, Web included; on Web, when called synchronously inside `onMoreDataIsNeeded`, the data is added after the callback returns and an error is only logged).
+
+### Buffering: `onBuffering`
+
+Called with `isBuffering = true` when the sound runs out of decoded audio, or nearly, before the end of the stream: the sound pauses and its position holds until enough audio is buffered again (half a second, or less with a small buffer or at the end of the stream), then it resumes and the callback is called with `isBuffering = false`. A sound played before its first data starts with such a wait. A pause by the user during the wait holds: the sound stays paused, and the end of the wait is still reported.
+
+- Before 5.6.0 a short wait was often not reported, and the position kept running through the silence, even past the end of the sound.
+- Since 5.6.0 the sound fades out before the stream pauses to buffer or runs out of data, and fades in when it goes on, also after a seek to a part that is not decoded yet.
 
 ## How It Works
 
@@ -112,13 +131,10 @@ This is far smaller than the 10 GB file size. The actual memory usage depends on
 
 ### Limitations
 - **Requires file size in advance**: `audioSizeBytes` must be known when the stream is created. This is used for duration calculation and end-of-stream handling.
-- **MP4 and M4A containers are not supported for streaming**: Pull buffer streaming requires packet-based / streamable formats (MP3, WAV, FLAC, Ogg Opus/Vorbis/FLAC, AAC ADTS, AC-3, E-AC-3). ISO base media containers (`.mp4`, `.m4a`) require random-access moov atom parsing and cannot be streamed in chunks; use `loadFile`, `loadAsset`, or `loadMem` instead.
-- **Linux requirement for AAC / AC-3 / E-AC-3**: On Linux, streaming these formats requires FFmpeg shared libraries (`libavcodec` and `libavformat`) installed on the host system (e.g. `sudo apt install ffmpeg libavcodec-extra`). Core formats (MP3, WAV, FLAC, OGG) work without FFmpeg.
-- **Windows support for AAC / AC-3 / E-AC-3**: On Windows, streaming these formats is handled natively via Windows Media Foundation Transform (MFT) with no external software required.
-- **Web browser limitation for AC-3 / E-AC-3**: AC-3 and E-AC-3 streaming is **not supported on the Web platform in any browser**. Chrome and Firefox lack Dolby licensing, and Safari's WebCodecs engine rejects raw AC-3 elementary stream frames. AC-3 and E-AC-3 streaming is supported only on native platforms (iOS, macOS native, Android, Windows, and Linux with FFmpeg). Attempting to stream AC-3 or E-AC-3 on Web returns `PlayerErrors.audioFormatNotSupported`. For cross-browser web streaming, use AAC (ADTS), Opus, MP3, FLAC, or raw PCM.
+- **Formats**: MP4 and M4A containers cannot be streamed, AC-3 and E-AC-3 are not supported on the web in any browser, and on Linux AAC, AC-3 and E-AC-3 need the FFmpeg libraries of the system. See [Supported Formats](/audio/formats#limits).
 - **Playhead at the edge of the buffer**: the current position is always near the start of the decoded window, not in the middle of a large pre-buffered region.
 - **Decoder is eager**: incoming encoded data is decoded as soon as it is supplied, not strictly at the last moment. The trigger only controls when more encoded data is requested.
-- **Single playback instance**: the pull buffer is tied to one playback voice at a time. Create a new stream for a second voice. Since 5.5.3 a stream whose sound has ended or was stopped can be played again: it starts over, and the engine asks for its data from offset `0`. To go on from the same point use `setPause` instead of `stop`, and await a `stop` with a `fadeOut` before playing the stream again.
+- **Single playback instance**: the pull buffer is tied to one playback voice at a time. Create a new stream for a second voice. Since 5.6.0 a stream whose sound has ended or was stopped can be played again: it starts over, and the engine asks for its data from offset `0`. To go on from the same point use `setPause` instead of `stop`, and await a `stop` with a `fadeOut` before playing the stream again.
 - **Seeking past the end**: a seek to or past the end of the audio ends the sound.
 - **Seeking without a known duration**: AAC (ADTS), AC-3, E-AC-3 and truncated Ogg files do not tell their duration. A seek past the buffered audio then requests and decodes everything up to the target, without playing it, which can take a while for a far target.
 
@@ -126,7 +142,7 @@ This is far smaller than the 10 GB file size. The actual memory usage depends on
 
 A seek inside the decoded window is immediate. A seek outside it discards the window, and the engine calls `onMoreDataIsNeeded` with the byte offset of the new position.
 
-Since 5.5.3 you can seek right after `play`, before any data has arrived: there is no need to wait for `onAudioDuration`. `getPosition` returns the new position at once and the sound waits there, silent, until its data arrives; `onBuffering` reports the wait. Meanwhile the engine requests offset `0`, and the end of the file for Ogg, to learn the format and the duration.
+Since 5.6.0 you can seek right after `play`, before any data has arrived: there is no need to wait for `onAudioDuration`. `getPosition` returns the new position at once and the sound waits there, silent, until its data arrives; `onBuffering` reports the wait. Meanwhile the engine requests offset `0`, and the end of the file for Ogg, to learn the format and the duration.
 
 ```dart
 final handle = SoLoud.instance.play(source);

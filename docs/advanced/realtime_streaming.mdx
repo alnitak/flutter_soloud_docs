@@ -1,11 +1,11 @@
 ---
 title: Real-Time Audio Mixer Injection
-description: Ultra-low-latency lock-free SPSC ring buffer streaming, instantaneous mixer injection, and cross-platform Isolate/Web feeding
+description: "Push PCM audio into the flutter_soloud mixer with very low latency using setRealtimeStream: synthesizers, drum machines, emulators and voice"
 ---
 
 ## Overview
 
-While [Audio Streaming (`/advanced/streaming`)](/advanced/streaming) (`setBufferStream`) and [Pull Buffer Streaming (`/advanced/pull_buffer_streaming`)](/advanced/pull_buffer_streaming) (`setPullBufferStream`) are designed for network streams, radio, and compressed containers, **Real-Time Audio Mixer Injection (`setRealtimeStream`)** is built for **ultra-low-latency live PCM synthesis and interactive instruments**:
+While [Push Buffer Streaming](/advanced/push_buffer_streaming) (`setBufferStream`) and [Pull Buffer Streaming](/advanced/pull_buffer_streaming) (`setPullBufferStream`) are designed for network streams, radio, and compressed containers, **Real-Time Audio Mixer Injection (`setRealtimeStream`)** is built for **ultra-low-latency live PCM synthesis and interactive instruments**:
 
 - **Lock-Free SPSC Planar Ring Buffer (`RealtimeRingBuffer`)**: Pre-allocated single-producer single-consumer atomic ring buffer with `std::memory_order_acquire` / `std::memory_order_release` semantics, SIMD stereo de-interleaving (`NEON` / `SSE`), and zero heap allocations on the audio thread.
 - **Instantaneous Playing-Window Mixer Injection**: Like `playClocked` and `playScheduled`, pushing samples via `pushFloat32`, `pushInt16`, `pushClockedFloat32`, `pushScheduledFloat32`, or `pushNativeFloat32` immediately rewinds and re-renders the active native lookahead mixer ring (`mRenderRing`) so newly pushed audio appears in the **currently playing hardware window**.
@@ -16,7 +16,7 @@ While [Audio Streaming (`/advanced/streaming`)](/advanced/streaming) (`setBuffer
 **Choosing the Right Streaming API:**
 - Use **`setBufferStream`** for internet radio, WebSocket chunks, or compressed streams (MP3, WAV, FLAC, Ogg Opus/Vorbis/FLAC, AAC ADTS, AC-3, E-AC-3) where dynamic buffering and automatic pause/resume are desired.
 - Use **`setRealtimeStream`** for interactive synthesizers, drum machines, live microphone FX pipelines, VoIP, or emulator audio output where `5–20 ms` latency and immediate mixer injection are required.
-- Use **[Custom DSP & Audio Generators (`/advanced/custom_dsp`)](/advanced/custom_dsp)** (`createCustomAudioSource`) when you want zero ring-buffer latency by generating samples synchronously inside the C++/Wasm audio thread callback.
+- Use **[Custom DSP & Audio Generators](/advanced/custom_dsp)** (`createCustomAudioSource`) when you want zero ring-buffer latency by generating samples synchronously inside the C++/Wasm audio thread callback.
 </Info>
 
 <Warning>
@@ -26,27 +26,10 @@ While [Audio Streaming (`/advanced/streaming`)](/advanced/streaming) (`setBuffer
 
 ---
 
-## Low-Latency Mixer Configuration: Direct Buffer vs. Retroactive Lookahead
+## Low-Latency Mixer Configuration
 
-When developing with real-time audio, choosing the right buffer strategy in `SoLoud.instance.init(...)` is essential for achieving optimal responsiveness and audio stability:
+The latency of a real-time stream depends on the buffer strategy chosen in `SoLoud.instance.init(...)`: a small `bufferSize`, or the default one with the render-ahead ring (`renderAheadFrames` and `devicePeriodFrames`). [Latency & the Render-Ahead Ring](/advanced/latency#direct-buffer-or-retroactive-lookahead) compares the two and gives the recommended parameters of each.
 
-| Feature | Standard Low-Latency Mode (`bufferSize: 256` or `512`) | Retroactive Lookahead Mode (`renderAheadFrames: 4096`) |
-| :--- | :--- | :--- |
-| **Best Suited For** | Simple synchronous sources or platforms where the OS grants small native hardware buffer periods. | Interactive sequencers, drum machines, synthesizers, and games needing large CPU headroom with low latency. |
-| **How It Operates** | The audio mixer quantum is tied directly to the OS driver period (`deviceConfig.periodSizeInFrames = bufferSize`). | Decouples the mixer quantum (4096 frames) from the OS device callback (`devicePeriodFrames: 256`). |
-| **End-to-End Latency** | Dependent on the OS audio server's negotiated driver period (may default to larger buffers on desktop OSs). | **~5–10 ms** perceived latency: newly pushed frames are spliced directly at the active playhead! |
-| **Mixing Buses** | Fully supported in real time with zero extra configuration. | Fully supported (snapshots bus state during retroactive re-mixing). |
-| **Audio Filters** | All filters (Freeverb, Compressor, Biquad, Custom DSP) run smoothly in real time. | Filters run in real time; un-snapshotted filters continue filtering smoothly in best-effort mode. |
-| **Recommended Parameters** | `bufferSize: 256` or `512`, `chunkFrames: 128`, `targetBufferedFrames: 256` | `bufferSize: 4096`, `renderAheadFrames: 4096`, `devicePeriodFrames: 256` |
-
-<Info>
-**Understanding Retroactive Lookahead (`renderAheadFrames` + `devicePeriodFrames`):**
-When `renderAheadFrames: 4096` and `devicePeriodFrames: 256` are configured, miniaudio explicitly forces the operating system audio driver (CoreAudio on macOS/iOS, WASAPI on Windows, AAudio on Android) into small `256`-frame (`5.33 ms`) hardware callbacks. Meanwhile, the SoLoud mixer maintains `4096` frames (`85.3 ms`) of pre-rendered audio headroom in `mRenderRing`.
-
-Whenever an interactive sound event or stream push occurs, `injectIntoPlayingWindow` (and `playScheduled`) rewinds `mRenderRing` back to the active hardware playhead and rewrites the remaining frames, delivering instantaneous **~5–10 ms** touch-to-sound responsiveness without risking audio underruns!
-
-`renderAheadFrames` and `devicePeriodFrames` are native-only `init` parameters; they are ignored on Web.
-</Info>
 
 ---
 
@@ -60,7 +43,13 @@ import 'dart:typed_data';
 import 'package:flutter_soloud/flutter_soloud.dart';
 
 Future<void> main() async {
-  await SoLoud.instance.init(sampleRate: 48000, bufferSize: 512);
+  await SoLoud.instance.init(
+    sampleRate: 48000,
+    // Native only: the ring lets a push be spliced into the window being
+    // played. Without it a push is heard from the next mix buffer.
+    renderAheadFrames: 2048,
+    devicePeriodFrames: 256,
+  );
 
   final stream = SoLoud.instance.setRealtimeStream(
     sampleRate: 48000,

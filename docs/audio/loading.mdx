@@ -1,146 +1,19 @@
 ---
 title: Loading Audio
-description: Learn how to load and manage audio sources in flutter_soloud
+description: Load sounds in a Flutter app from assets, files, URLs and memory with flutter_soloud, and manage the lifetime of audio sources
 ---
 
-## Overview
+A `load*` method reads audio and returns an `AudioSource`: the sound, ready to be played as many times as you need. This page covers the ways to load a sound and how to manage it afterwards.
 
-*flutter_soloud* provides multiple ways to load audio content:
-- 📂 Local files
-- 📦 Assets
-- 🌐 Network URLs
-- 💾 Memory buffers
-- 🔀 Stereo buffer joining (`joinTwoSources`)
-- 🌊 Generated waveforms
-
-## Audio Source Management
-
-Each loaded sound returns an `AudioSource` that must be managed:
-
-```dart
-// Load and store the audio source
-final sound = await SoLoud.instance.loadFile('path/to/sound.mp3');
-
-// Use the sound multiple times
-final handle1 = SoLoud.instance.play(sound);
-final handle2 = SoLoud.instance.play(sound);
-
-// Clean up when no longer needed
-await SoLoud.instance.disposeSource(sound);
-```
-
-### Disposing a sound that is playing
-
-`disposeSource` and `disposeAllSources` stop the instances that are still playing: they are cut where they are, which is often heard as a click. Since 5.5.3 `fadeOut` fades them to silence first, and the sounds are disposed at the end of the fade:
-
-```dart
-await SoLoud.instance.disposeSource(
-  sound,
-  fadeOut: const Duration(milliseconds: 20),
-);
-
-await SoLoud.instance.disposeAllSources(
-  fadeOut: const Duration(milliseconds: 20),
-);
-```
-
-10 to 20 milliseconds are enough to remove the click. `fadeOut` is off by default (`Duration.zero`).
-
-- The future completes when the fade has ended and the sound is disposed.
-- During the fade the sound is still loaded, but it can no longer be played: `play` and the other play methods throw as they do for a disposed sound. With `disposeAllSources` that holds for every sound, and a sound loaded during the fade is disposed with the others.
-- Each instance emits its `handleIsNoMoreValid` event when its fade is over, before the `soundDisposed` event of the sound.
-- Instances that are not heard (paused, not started yet, at volume 0) have nothing to fade: with only those, and while the audio device is stopped, the sound is disposed at once.
-- The other notes about the fade of `stop` in [Playback](/audio/playback) hold here too.
-
-### Listening for Handle Events
-
-You can listen for events related to playback handles using the `sound.soundEvents` stream. This allows you to react to changes such as when a sound finishes playing (or stopped) or is disposed.
-
-```dart
-sound.soundEvents.listen((event) {
-  debugPrint('Sound event: $event');
-});
-```
-
-Each `event` is a record containing the following:
-- `SoundEventType` – the type of event (see below)
-- `AudioSource` – the source associated with the event
-- `SoundHandle` – the handle for the specific playback instance
-- `Duration` – the `position` at which the instance ended (since 5.5.3)
-
-The `SoundEventType` enum includes:
-```dart
-/// Types of sound events
-enum SoundEventType {
-  /// The handle has reached the end of playback and is no longer valid
-  handleIsNoMoreValid,
-
-  /// The audio source has been disposed
-  soundDisposed,
-}
-```
-
-`getPosition` returns zero for a handle that has ended, so use the `position` of the `handleIsNoMoreValid` event to leave a seek bar where the sound ended. It is the length of the sound if it played to its end, otherwise the point where it was stopped:
-
-```dart
-sound.soundEvents.listen((event) {
-  if (event.event == SoundEventType.handleIsNoMoreValid) {
-    setState(() => seekBarPosition = event.position);
-  }
-});
-```
-
-With `soundDisposed` there is no valid handle, and `position` is `Duration.zero`.
-
-
-### Listen for all handles to finish and cleanup
-
-Listen to `allInstancesFinished` to automatically dispose when all instances complete:
-
-```dart
-final sound = await SoLoud.instance.loadFile('path/to/sound.mp3');
-sound.allInstancesFinished.first.then((_) {
-  SoLoud.instance.disposeSource(sound);
-});
-SoLoud.instance.play(sound);
-```
-
-### Automatic Disposal
-
-`loadFile`, `loadMem`, `loadAsset`, `loadUrl` and `joinTwoSources` support an `autoDispose` parameter that automatically disposes the audio source when all its handles have finished playing. This eliminates the need to manually call `disposeSource`.
-
-```dart
-// This sound will be automatically disposed when playback finishes
-final sound = await SoLoud.instance.loadFile(
-  'path/to/sound.mp3',
-  autoDispose: true,
-);
-SoLoud.instance.play(sound);
-// No need to call disposeSource - it happens automatically!
-```
-
-<Info>Using `autoDispose: true` is recommended for short sounds that play once (like sound effects), while manual disposal is better for sounds you intend to reuse multiple times.</Info>
-
-### Querying Source and Temporary File Paths
-
-You can inspect the loaded source identifier and any temporary file path directly from the `AudioSource`:
-
-- **`sound.soundPath`**: Stores the parameter used to load the audio:
-  - For `loadFile()`, `loadMem()`, and `joinTwoSources()`: the `path` argument.
-  - For `loadAsset()`: the asset `key` (e.g. `'assets/sound.mp3'`).
-  - For `loadUrl()`: the network `url` (e.g. `'https://example.com/sound.mp3'`).
-  - For generated sources (`loadWaveform()`, `speechText()`): an empty string `''`.
-- **`sound.tempFilePath`**: Stores the path of the temporary file created on disk when loading an asset or URL on native platforms. For `loadFile()`, `loadMem()`, generated sources, or on the Web platform, this is an empty string `''`.
-
-```dart
-final sound = await SoLoud.instance.loadAsset('assets/audio/laser.mp3');
-
-// Prints the asset key
-debugPrint('Loaded asset: ${sound.soundPath}'); // assets/audio/laser.mp3
-
-// Prints the local temporary cached file path (on native platforms)
-debugPrint('Temp cache file: ${sound.tempFilePath}');
-```
+| The audio is | Use |
+|---|---|
+| A local file | [`loadFile`](#from-files) (not on the web) |
+| Bytes in memory | [`loadMem`](#from-memory) |
+| A Flutter asset | [`loadAsset`](#from-assets) |
+| At a network URL | [`loadUrl`](#from-network) |
+| Two buffers to join into one stereo sound | [`joinTwoSources`](#joining-two-buffers-into-stereo-jointwosources) |
+| A waveform generated by the engine | [`loadWaveform`](/audio/waveforms) |
+| Data that arrives in chunks | A [stream](/advanced/streaming) |
 
 ## Loading Methods
 
@@ -161,7 +34,7 @@ final sound = await SoLoud.instance.loadFile(
 
 **Memory modes:**
 - `LoadMode.memory` – Loads the entire file into RAM (better performance for small files)
-- `LoadMode.disk` – Streams from disk (lower memory usage, suitable for large files). On the Web, where there is no disk, the compressed bytes are kept in memory and decoded while playing: see the [web notes](/get_started/web_notes)
+- `LoadMode.disk` – Streams from disk (lower memory usage, suitable for large files). On the Web, where there is no disk, the compressed bytes are kept in memory and decoded while playing: see the [web notes](/platforms/web)
 
 ### From Memory
 
@@ -228,29 +101,140 @@ final handle = SoLoud.instance.play(stereoSound);
 - **Length matching**: If the buffers have different lengths, the resulting audio length matches the longer buffer, and the shorter buffer is automatically padded with silence.
 - **Memory mode**: Always loads completely into RAM (`LoadMode.memory`).
 
+## Supported Formats
+
+MP3, WAV, FLAC and Ogg (Vorbis, Opus, FLAC) load on every platform. M4A, MP4 (the audio track), AAC, AC-3 and E-AC-3 are decoded by the operating system: on Linux they need FFmpeg, and AC-3 and E-AC-3 do not load on the web.
+
+[Supported Formats](/audio/formats) has the table of the formats and their decoders, and the limits of each platform.
+
+## Audio Source Management
+
+Each loaded sound returns an `AudioSource` that must be managed:
+
+```dart
+// Load and store the audio source
+final sound = await SoLoud.instance.loadFile('path/to/sound.mp3');
+
+// Use the sound multiple times
+final handle1 = SoLoud.instance.play(sound);
+final handle2 = SoLoud.instance.play(sound);
+
+// Clean up when no longer needed
+await SoLoud.instance.disposeSource(sound);
+```
+
+### Disposing a Sound That Is Playing
+
+`disposeSource` and `disposeAllSources` stop the instances that are still playing: they are cut where they are, which is often heard as a click. Since 5.6.0 `fadeOut` fades them to silence first, and the sounds are disposed at the end of the fade:
+
+```dart
+await SoLoud.instance.disposeSource(
+  sound,
+  fadeOut: const Duration(milliseconds: 20),
+);
+
+await SoLoud.instance.disposeAllSources(
+  fadeOut: const Duration(milliseconds: 20),
+);
+```
+
+10 to 20 milliseconds are enough to remove the click. `fadeOut` is off by default (`Duration.zero`).
+
+- The future completes when the fade has ended and the sound is disposed.
+- During the fade the sound is still loaded, but it can no longer be played: `play` and the other play methods throw as they do for a disposed sound. With `disposeAllSources` that holds for every sound, and a sound loaded during the fade is disposed with the others.
+- Each instance emits its `handleIsNoMoreValid` event when its fade is over, before the `soundDisposed` event of the sound.
+- Instances that are not heard (paused, not started yet, at volume 0) have nothing to fade: with only those, and while the audio device is stopped, the sound is disposed at once.
+- The other notes about the fade of `stop` in [Playback](/audio/playback) hold here too.
+
+### Listening for Handle Events
+
+You can listen for events related to playback handles using the `sound.soundEvents` stream. This allows you to react to changes such as when a sound finishes playing (or stopped) or is disposed.
+
+```dart
+sound.soundEvents.listen((event) {
+  debugPrint('Sound event: $event');
+});
+```
+
+Each `event` is a record containing the following:
+- `SoundEventType` – the type of event (see below)
+- `AudioSource` – the source associated with the event
+- `SoundHandle` – the handle for the specific playback instance
+- `Duration` – the `position` at which the instance ended (since 5.6.0)
+
+The `SoundEventType` enum includes:
+```dart
+/// Types of sound events
+enum SoundEventType {
+  /// The handle has reached the end of playback and is no longer valid
+  handleIsNoMoreValid,
+
+  /// The audio source has been disposed
+  soundDisposed,
+}
+```
+
+`getPosition` returns zero for a handle that has ended, so use the `position` of the `handleIsNoMoreValid` event to leave a seek bar where the sound ended. It is the length of the sound if it played to its end, otherwise the point where it was stopped:
+
+```dart
+sound.soundEvents.listen((event) {
+  if (event.event == SoundEventType.handleIsNoMoreValid) {
+    setState(() => seekBarPosition = event.position);
+  }
+});
+```
+
+With `soundDisposed` there is no valid handle, and `position` is `Duration.zero`.
 
 
-## Format Support
+### Listen for All Handles to Finish and Cleanup
 
-Supported audio formats:
-| Format | Extension | Description | Decoder Backend |
-|:--|:--|:--|:--|
-| MP3 | `.mp3` | Most common compressed format | Built-in (dr_mp3) |
-| WAV | `.wav` | Uncompressed PCM audio | Built-in (dr_wav) |
-| OGG | `.ogg`, `.opus` | Ogg container with Vorbis, Opus, or FLAC | Bundled Xiph libraries |
-| FLAC | `.flac` | Lossless compression | Built-in (dr_flac) for files; Xiph libraries for streaming |
-| M4A | `.m4a` | MPEG-4 Audio (AAC/ALAC) | OS-native decoder |
-| MP4 | `.mp4` | Audio track from MP4 containers (with a video track, the first audio track is played) | OS-native decoder |
-| AAC | `.aac` | Advanced Audio Coding (ADTS) | OS-native decoder |
-| AC-3 | `.ac3` | Dolby Digital | OS-native decoder |
-| E-AC-3 | `.eac3` | Dolby Digital Plus | OS-native decoder |
+Listen to `allInstancesFinished` to automatically dispose when all instances complete:
 
-<Info>
-- **Streaming Note:** MP4 and M4A containers are supported for file, asset, URL, and memory loading, but are **NOT supported for chunk streaming** (`setBufferStream` / `setPullBufferStream`). For real-time streaming, use elementary stream formats like AAC ADTS, AC-3, E-AC-3, OGG, MP3, WAV, or raw PCM.
-- **Ogg Opus channels:** Ogg Opus buffer streams with 3 to 8 channels are downmixed to stereo.
-- **Web Browser AC-3 / E-AC-3 Note:** AC-3 and E-AC-3 are **not supported on the Web platform in any browser**. Chrome and Firefox lack Dolby licensing, and Safari's WebCodecs engine rejects raw AC-3 elementary stream frames, while Web Audio API does not decode raw `.ac3` files. On the Web, attempt to load or stream AC-3/E-AC-3 returns `PlayerErrors.audioFormatNotSupported`. Use AAC, Opus, MP3, FLAC, WAV, or PCM on the Web.
-- **Linux Dependency Note:** On Linux, decoding M4A, MP4, AAC, AC-3, and E-AC-3 relies on FFmpeg 4.4 to 8 shared libraries (`libavcodec` and `libavformat`) installed on the system (e.g. `sudo apt install ffmpeg libavcodec-extra`); without them, loading these formats throws `SoLoudAudioFormatNotSupportedCppException`. Core formats (MP3, WAV, OGG, FLAC) work out of the box without FFmpeg. See [Linux Setup](/get_started/setup#extended-audio-formats-on-linux-m4a-mp4-aac-ac-3-e-ac-3).
-</Info>
+```dart
+final sound = await SoLoud.instance.loadFile('path/to/sound.mp3');
+sound.allInstancesFinished.first.then((_) {
+  SoLoud.instance.disposeSource(sound);
+});
+SoLoud.instance.play(sound);
+```
+
+### Automatic Disposal
+
+`loadFile`, `loadMem`, `loadAsset`, `loadUrl` and `joinTwoSources` support an `autoDispose` parameter that automatically disposes the audio source when all its handles have finished playing. This eliminates the need to manually call `disposeSource`.
+
+```dart
+// This sound will be automatically disposed when playback finishes
+final sound = await SoLoud.instance.loadFile(
+  'path/to/sound.mp3',
+  autoDispose: true,
+);
+SoLoud.instance.play(sound);
+// No need to call disposeSource - it happens automatically!
+```
+
+<Info>Using `autoDispose: true` is recommended for short sounds that play once (like sound effects), while manual disposal is better for sounds you intend to reuse multiple times.</Info>
+
+### Querying Source and Temporary File Paths
+
+You can inspect the loaded source identifier and any temporary file path directly from the `AudioSource`:
+
+- **`sound.soundPath`**: Stores the parameter used to load the audio:
+  - For `loadFile()`, `loadMem()`, and `joinTwoSources()`: the `path` argument.
+  - For `loadAsset()`: the asset `key` (e.g. `'assets/sound.mp3'`).
+  - For `loadUrl()`: the network `url` (e.g. `'https://example.com/sound.mp3'`).
+  - For generated sources (`loadWaveform()`, `speechText()`): an empty string `''`.
+- **`sound.tempFilePath`**: Stores the path of the temporary file created on disk when loading an asset or URL on native platforms. For `loadFile()`, `loadMem()`, generated sources, or on the Web platform, this is an empty string `''`.
+
+```dart
+final sound = await SoLoud.instance.loadAsset('assets/audio/laser.mp3');
+
+// Prints the asset key
+debugPrint('Loaded asset: ${sound.soundPath}'); // assets/audio/laser.mp3
+
+// Prints the local temporary cached file path (on native platforms)
+debugPrint('Temp cache file: ${sound.tempFilePath}');
+```
 
 ## Best Practices
 

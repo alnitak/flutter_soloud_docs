@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 372" width="800" height="372" role="img" aria-label="The listener, a sound source and the minimum and maximum distance of the source">
+<title>The listener, a sound source and the minimum and maximum distance of the source</title>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .surface { fill: #ffffff; stroke: #e3e3e3; stroke-width: 1; }
+  .node { fill: #f5f7fa; stroke: #c5cbd3; stroke-width: 1.25; }
+  .acc { fill: #e7f1fd; stroke: #257de0; }
+  .dash { stroke-dasharray: 5 4; }
+  .none { fill: none; }
+  .t { fill: #191919; font-size: 13.5px; font-weight: 600; }
+  .s { fill: #666666; font-size: 12px; }
+  .p { fill: #191919; font-size: 12px; }
+  .m { fill: #191919; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 11.5px; }
+  .h { fill: #666666; font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; }
+  .edge { fill: none; stroke: #7b8492; stroke-width: 1.5; }
+  .ah { fill: #7b8492; }
+  .line { stroke: #7b8492; stroke-width: 1.25; fill: none; }
+  .grid { stroke: #ececec; stroke-width: 1; fill: none; }
+  .afill { fill: #257de0; }
+  .asoft { fill: #e7f1fd; stroke: #257de0; stroke-width: 1.25; }
+  .astroke { stroke: #257de0; stroke-width: 2; fill: none; }
+  .mark { stroke: #191919; stroke-width: 2; fill: none; }
+  .markf { fill: #191919; }
+  .k1 { stroke: #257de0; stroke-width: 2; fill: none; }
+  .k2 { stroke: #f47230; stroke-width: 2; fill: none; stroke-dasharray: 7 4; }
+  .k3 { stroke: #00b894; stroke-width: 2; fill: none; stroke-dasharray: 2 4; stroke-linecap: round; }
+</style>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+<rect x="0.5" y="0.5" width="799" height="371" rx="10" class="surface"/>
+<defs><clipPath id="clip"><rect x="1" y="1" width="798" height="370" rx="10"/></clipPath></defs>
+<g clip-path="url(#clip)"><circle cx="566" cy="168" r="262" class="line dash"/><circle cx="566" cy="168" r="62" class="asoft"/></g>
+<path d="M417 245L557 173" class="line dash"/>
+<text x="468" y="197" class="s" text-anchor="middle">distance</text>
+<circle cx="566" cy="168" r="7" class="afill"/>
+<path d="M575 168L616 168" class="edge" marker-end="url(#ah)"/>
+<text x="596" y="159" class="s" text-anchor="middle">velocity</text>
+<text x="566" y="252" class="t" text-anchor="middle">Source</text>
+<text x="566" y="269" class="s" text-anchor="middle">a voice from <tspan class="c">play3d</tspan></text>
+<circle cx="404" cy="252" r="13" class="node"/>
+<circle cx="404" cy="252" r="3.5" class="markf"/>
+<path d="M404 238L404 192" class="edge" marker-end="url(#ah)"/>
+<text x="396" y="202" class="s" text-anchor="end">up</text>
+<path d="M391 257L348 274" class="edge" marker-end="url(#ah)"/>
+<text x="372" y="286" class="s" text-anchor="middle">at</text>
+<text x="406" y="288" class="t" text-anchor="start">Listener</text>
+<text x="406" y="305" class="s" text-anchor="start">position, at, up, velocity</text>
+<text x="566" y="80" class="p" text-anchor="middle">minimum distance</text>
+<text x="566" y="97" class="s" text-anchor="middle">full volume inside</text>
+<text x="346" y="52" class="p" text-anchor="start">maximum distance</text>
+<text x="346" y="69" class="s" text-anchor="start">no quieter beyond</text>
+<text x="672" y="316" class="s" text-anchor="middle">between the two, the volume</text>
+<text x="672" y="333" class="s" text-anchor="middle">follows the attenuation model</text>
+<text x="20" y="208" class="h" text-anchor="start">RIGHT-HANDED COORDINATES</text>
+<path d="M76 300L138 300" class="edge" marker-end="url(#ah)"/>
+<path d="M76 300L76 238" class="edge" marker-end="url(#ah)"/>
+<path d="M76 300L38 338" class="edge" marker-end="url(#ah)"/>
+<text x="144" y="304" class="t" text-anchor="start">X</text>
+<text x="88" y="242" class="t" text-anchor="start">Y</text>
+<text x="32" y="356" class="t" text-anchor="middle">Z</text>
+</svg>

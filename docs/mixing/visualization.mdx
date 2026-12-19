@@ -1,6 +1,6 @@
 ---
 title: Audio Visualization
-description: Learn how to stream real-time wave and FFT audio data
+description: Read real-time waveform and FFT data of what flutter_soloud plays, to draw audio visualizers and spectrum analyzers in Flutter
 ---
 
 *flutter_soloud* provides high-performance, real-time audio visualization powered by [PFFFT](https://bitbucket.org/jpommier/pffft) and miniaudio. It delivers audio waveforms and frequency spectra directly to Dart through a reactive `Stream<AudioVisualizationData>`.
@@ -201,7 +201,7 @@ SoLoud.instance.setVisualizationEnabled(
 
 ## Mixing Bus Visualization
 
-`Bus.setVisualizationEnabled` analyzes what plays through one [mixing bus](/advanced/mixing_bus), with the same options, and `Bus.audioVisualizationEvents` emits the same `AudioVisualizationData` packets. Use it when only one group of sounds should drive the visuals, such as the music:
+`Bus.setVisualizationEnabled` analyzes what plays through one [mixing bus](/mixing/buses), with the same options, and `Bus.audioVisualizationEvents` emits the same `AudioVisualizationData` packets. Use it when only one group of sounds should drive the visuals, such as the music:
 
 ```dart
 final musicBus = SoLoud.instance.createMixingBus(name: 'Music')
@@ -253,7 +253,7 @@ $$\text{band}_{t} = \text{factor} \times \text{band}_{t-1} + (1 - \text{factor})
 
 Values outside `0.0..1.0` are clamped. The setting applies to the engine output and to every mixing bus that has no smoothing of its own.
 
-### One bus with its own smoothing
+### One Bus with Its Own Smoothing
 
 `SoLoud.instance.setFftSmoothing` is one setting for every visualization. Since 5.5.2 a mixing bus can have factors of its own with `Bus.setFftSmoothing`, which takes the same values. The bus then ignores the shared setting:
 
@@ -270,7 +270,7 @@ musicBus.resetFftSmoothing();
 
 The factors belong to the bus. They can be set before its visualization is enabled, and they are kept when it is disabled and enabled again, until `resetFftSmoothing()` or until the bus is disposed.
 
-### Reading the factors back
+### Reading the Factors Back
 
 Since 5.5.2 the factors can be read, as the decibel range can:
 

@@ -1,6 +1,6 @@
 ---
 title: Mixer Output Capture
-description: Capture the master mixer output as a stream for recording, processing, or streaming
+description: Capture what flutter_soloud plays as a stream of PCM, WAV, FLAC, Opus or Vorbis data, to record it, process it or send it
 ---
 
 ## Overview
@@ -19,7 +19,8 @@ Mixer output capture is a new feature. It is supported on all platforms, but the
 
 ## Basic Workflow
 
-### 1. Start the Capture Stream
+<Steps>
+<Step title="Start the Capture Stream">
 
 Call `startMixerOutputStream()` after initializing SoLoud:
 
@@ -35,7 +36,8 @@ final stream = SoLoud.instance.startMixerOutputStream(
 );
 ```
 
-### 2. Listen to the Stream
+</Step>
+<Step title="Listen to the Stream">
 
 Subscribe to the stream and write the chunks to a file, socket, or any other consumer:
 
@@ -46,7 +48,8 @@ final subscription = stream.listen((Uint8List chunk) {
 });
 ```
 
-### 3. Play Sounds as Usual
+</Step>
+<Step title="Play Sounds as Usual">
 
 While the capture is running, all sounds played through the engine are mixed into the captured output:
 
@@ -55,7 +58,8 @@ final sound = await SoLoud.instance.loadAsset('assets/music.mp3');
 SoLoud.instance.play(sound);
 ```
 
-### 4. Stop the Capture
+</Step>
+<Step title="Stop the Capture">
 
 When you are done, call `stopMixerOutputStream()` to stop the capture and flush any remaining data:
 
@@ -64,6 +68,9 @@ SoLoud.instance.stopMixerOutputStream();
 await subscription.cancel();
 await fileSink.close();
 ```
+
+</Step>
+</Steps>
 
 ## Output Format
 
@@ -81,7 +88,7 @@ The `MixerOutputFormat` enum controls the format of the captured data:
 | `MixerOutputFormat.wav` | WAV encoded audio (16-bit PCM in a RIFF/WAVE container). Streams incrementally, but the header size fields must be patched after capture stops. |
 
 <Info>
-Compressed formats (`opus`, `vorbis`, `flac`) require the plugin to be built with the Xiph libraries. `wav` is self-contained and does not require Xiph. See the [Without Xiph libs](/get_started/no_xiph_libs) page for more details.
+Compressed formats (`opus`, `vorbis`, `flac`) require the plugin to be built with the Xiph libraries. `wav` is self-contained and does not require Xiph. See the [Without Xiph libs](/platforms/no_xiph_libs) page for more details.
 </Info>
 
 ## WAV Format Caveat

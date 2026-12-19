@@ -1,107 +1,11 @@
 ---
-title: Audio Context
-description: How to manage audio context and interruptions
+title: Audio Output Device
+description: When flutter_soloud starts and stops the audio output device, how to keep it open, choose another device and read its sample rate
 ---
 
-`flutter_soloud` handles the playing of audio, but does not handle configuration of the OS level audio sessions and their contexts. If you wish to change the audio session away from OS defaults (for example, to always play over other apps or ignore silent mode), we recommend [audio_session](https://pub.dev/packages/audio_session).
+The engine plays through one output device of the system. You rarely need to manage it: it starts when a sound plays and stops when the engine is idle. This page covers the cases where you do: keeping it open, choosing another device, matching its sample rate and handling a start that fails.
 
-This page provides a guide on how to use `audio_session` to manage the audio context.
-
-<Info>
-Please, look at the `lib/audio_context/audio_context.dart` example for a simple implementation to handle audio interruptions and the use of `audio_service` also for background audio.
-</Info>
-
-## Setup
-
-First, add `audio_session` to your `pubspec.yaml`:
-
-```yaml
-dependencies:
-  audio_session: ^0.2.2
-```
-
-## Basic Usage
-
-Initialize and configure `audio_session` in your app. A good place to do this is in the `initState` of your widget and should be done before any audio is played.
-
-```dart
-import 'package:audio_session/audio_session.dart';
-
-// ...
-
-late final AudioSession session;
-
-@override
-void initState() {
-  super.initState();
-  AudioSession.instance.then((audioSession) async {
-    session = audioSession;
-    await session.configure(
-      const AudioSessionConfiguration(
-        androidWillPauseWhenDucked: true,
-        androidAudioAttributes: AndroidAudioAttributes(
-          usage: AndroidAudioUsage.media,
-          contentType: AndroidAudioContentType.music,
-        ),
-        androidAudioFocusGainType: AndroidAudioFocusGainType.gainTransientMayDuck,
-        avAudioSessionCategory: AVAudioSessionCategory.playback,
-        avAudioSessionCategoryOptions: AVAudioSessionCategoryOptions.none,
-      ),
-    );
-    _handleInterruptions(session);
-  });
-}
-```
-
-When you want to start to play audio, you need to activate the audio session:
-
-```dart
-await session.setActive(true);
-final handle = SoLoud.instance.play(sound);
-```
-
-## Handling Interruptions
-
-You need to listen to interruption events to pause, resume, or duck your audio.
-
-```dart
-void _handleInterruptions(AudioSession audioSession) {
-  audioSession.becomingNoisyEventStream.listen((_) {
-    // The user unplugged headphones, so we should pause.
-    SoLoud.instance.setPause(soundHandle, true);
-  });
-
-  audioSession.interruptionEventStream.listen((event) {
-    if (event.begin) {
-      switch (event.type) {
-        case AudioInterruptionType.duck:
-          // Another app started playing audio and we should duck.
-          SoLoud.instance.fadeGlobalVolume(0.1, const Duration(milliseconds: 300));
-          break;
-        case AudioInterruptionType.pause:
-        case AudioInterruptionType.unknown:
-          // Another app started playing audio and we should pause.
-          SoLoud.instance.setPause(soundHandle, true);
-          break;
-      }
-    } else {
-      switch (event.type) {
-        case AudioInterruptionType.duck:
-          // The interruption ended and we should unduck.
-          SoLoud.instance.fadeGlobalVolume(1, const Duration(milliseconds: 300));
-          break;
-        case AudioInterruptionType.pause:
-          // The interruption ended and we should resume.
-          SoLoud.instance.setPause(soundHandle, false);
-          break;
-        case AudioInterruptionType.unknown:
-          // The interruption ended but we should not resume.
-          break;
-      }
-    }
-  });
-}
-```
+To configure the audio session of the OS (interruptions, ducking, silent mode), see [Audio Session & Interruptions](/engine/audio_session). To choose the audio backend on Linux, see [Linux](/platforms/linux#audio-backend-selection).
 
 ## Output-Device Lifecycle
 
@@ -125,7 +29,7 @@ Android stops the audio output device when idle (when no voices are actively pla
 
 `getAudioDeviceState()` is a cheap synchronous read of the actual current backend state as an `AudioDeviceState` enum: `uninitialized`, `stopped`, `started`, `starting`, or `stopping`. It is safe to call even before `init()`.
 
-### Changing the Output Device
+## Changing the Output Device
 
 Use `listPlaybackDevices()` to enumerate the OS playback devices and `changeDevice()` to switch the output to one of them (or back to the system default when called without an argument):
 
@@ -140,7 +44,7 @@ await SoLoud.instance.changeDevice(newDevice: devices[1]);
 On the web only the default output device is returned.
 </Info>
 
-### The Sample Rate of the Output Device
+## The Sample Rate of the Output Device
 
 The engine mixes at the `sampleRate` given to `init()`. When the output device works at another rate, everything the engine plays is converted to it, which costs some CPU and a little of the sound's quality. `getPlaybackDeviceSampleRate()` gives the rate the device works at now, and can be called before `init()` to initialize the engine at that rate:
 
@@ -176,7 +80,7 @@ The result is `null` when the device is not found and where the system opens the
 On Android and on the web the rate is read by opening an output for a moment, so call `getPlaybackDeviceSampleRate()` once, not repeatedly. On Android that takes more than 100 milliseconds (60 to 190 on a Galaxy S22 Ultra, up to 500 for a device taken from the list), which is why the call runs off the UI thread on the native platforms and returns a `Future`.
 </Info>
 
-### Automatic Device Start Failures
+## Automatic Device Start Failures
 
 `play()`, `play3d()`, `setPause()`, `pauseSwitch()`, `speechText()`, `playClocked()`, `play3dClocked()` and `playScheduled()` request the output-device start on a background scheduler instead of blocking for it. This keeps them synchronous and non-blocking, but it also means they **cannot throw** when that start fails — they return before it has been attempted. `SoLoudAudioDeviceFailedToStartCppException` is therefore no longer thrown by these methods.
 
@@ -193,24 +97,3 @@ SoLoud.instance.audioDeviceStartFailures.listen((_) async {
 ```
 
 `startAudioDevice()` and `changeDevice()` are the exceptions: they await their device operation and report failures directly to their caller, so they do not emit on this stream.
-
-<Info>
-  **iOS and Google Ads**
-
-  If you are using the `google_mobile_ads` plugin on iOS, you might encounter issues with audio playback. To solve this, you can configure the `audio_session` adding this line in `AppDelegate.swift`:
-
-  ```dart
-import GoogleMobileAds
-
-func application(_ application: UIApplication,
-                 didFinishLaunchingWithOptions launchOptions: 
-                 [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
- 
-  // Add this
-  MobileAds.shared.audioVideoManager.isAudioSessionApplicationManaged = true
-
-...
- return super.application(application, didFinishLaunchingWithOptions: launchOptions)
-}
-  ```
-</Info>
