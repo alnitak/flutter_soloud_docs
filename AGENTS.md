@@ -85,7 +85,7 @@ python3 tools/diagrams.py       # write the diagrams again after changing the sc
 
 | Change | Also do |
 |---|---|
-| Add a page | An entry in the `sidebar` of `docs.json`, in the group of its tab. In `docs/advanced/` or `docs/platforms/`, a card or a row in the `index` of that folder. |
+| Add a page | A `title` and a `description` written for search results (see Writing conventions). An entry in the `sidebar` of `docs.json`, in the group of its tab. In `docs/advanced/` or `docs/platforms/`, a card or a row in the `index` of that folder. |
 | Move or rename a page | Use `git mv`. Add `"/old/path": "/new/path"` to `redirects` in `docs.json`, and change every link to it (`check` lists them: a redirect does not make them pass). |
 | Split a page | A redirect covers only the page, not its `#anchors`: leave a sentence with a link where the section was. |
 | Rename a heading | The links to its anchor (`python3 tools/check_links.py` lists them). |
@@ -99,6 +99,19 @@ python3 tools/diagrams.py       # write the diagrams again after changing the sc
 
 - The pages are in English. Every page starts with `title` and `description`
   in its frontmatter, and has no `#` heading of its own.
+- Search engines show `title` and `description` as they are: docs.page writes
+  them in the `<title>`, the meta description and the share card of the page,
+  and makes `sitemap.xml` and `robots.txt` by itself.
+  - `title` is also the heading of the page. docs.page does not add the name
+    of the site to it, so it says what the page is about without the sidebar
+    around it: "Audio Playback" and "flutter_soloud on Linux", not "Playback"
+    and "Linux". At most 60 characters. The entry of the sidebar in
+    `docs.json` can stay shorter.
+  - `description` is one sentence of 70 to 160 characters that says what the
+    reader finds in the page, with the words they would search for (the names
+    of the methods, the formats, the platforms) and `flutter_soloud` or
+    Flutter. It does not start with "Learn how to". Put it in double quotes
+    when it contains a colon followed by a space.
 - File names are in `snake_case`. Links to other pages are root-relative,
   without the extension: `/audio/playback#looping`.
 - An anchor is the heading in lower case without punctuation and underscores,
@@ -108,6 +121,11 @@ python3 tools/diagrams.py       # write the diagrams again after changing the sc
   does not change the anchor.
 - Code blocks name their language (`dart`, `bash`, `yaml`, `swift`, ...). Only
   a diagram drawn with text has none.
+- An example that passes buffer sizes to `init()` uses the recommended ones:
+  the default `bufferSize` (2048), with `renderAheadFrames: 2048` and
+  `devicePeriodFrames: 512` when it turns the render-ahead ring on (256 for
+  real-time streams); 1024, 1024 and 256 with VST3 plugins.
+  `docs/advanced/latency.mdx`, "Recommended Settings", explains them.
 
 Components, and when to use each:
 

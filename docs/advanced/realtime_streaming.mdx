@@ -1,6 +1,6 @@
 ---
 title: Real-Time Audio Mixer Injection
-description: Ultra-low-latency lock-free SPSC ring buffer streaming, instantaneous mixer injection, and cross-platform Isolate/Web feeding
+description: "Push PCM audio into the flutter_soloud mixer with very low latency using setRealtimeStream: synthesizers, drum machines, emulators and voice"
 ---
 
 ## Overview
@@ -28,7 +28,7 @@ While [Push Buffer Streaming](/advanced/push_buffer_streaming) (`setBufferStream
 
 ## Low-Latency Mixer Configuration
 
-The latency of a real-time stream depends on the buffer strategy chosen in `SoLoud.instance.init(...)`: a small `bufferSize`, or a large one with the render-ahead ring (`renderAheadFrames` and `devicePeriodFrames`). [Latency & the Render-Ahead Ring](/advanced/latency#direct-buffer-or-retroactive-lookahead) compares the two and gives the recommended parameters of each.
+The latency of a real-time stream depends on the buffer strategy chosen in `SoLoud.instance.init(...)`: a small `bufferSize`, or the default one with the render-ahead ring (`renderAheadFrames` and `devicePeriodFrames`). [Latency & the Render-Ahead Ring](/advanced/latency#direct-buffer-or-retroactive-lookahead) compares the two and gives the recommended parameters of each.
 
 
 ---
@@ -43,7 +43,13 @@ import 'dart:typed_data';
 import 'package:flutter_soloud/flutter_soloud.dart';
 
 Future<void> main() async {
-  await SoLoud.instance.init(sampleRate: 48000, bufferSize: 512);
+  await SoLoud.instance.init(
+    sampleRate: 48000,
+    // Native only: the ring lets a push be spliced into the window being
+    // played. Without it a push is heard from the next mix buffer.
+    renderAheadFrames: 2048,
+    devicePeriodFrames: 256,
+  );
 
   final stream = SoLoud.instance.setRealtimeStream(
     sampleRate: 48000,

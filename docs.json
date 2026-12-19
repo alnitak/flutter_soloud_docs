@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.page/schema.json",
   "name": "flutter_soloud",
-  "description": "Cross-platform audio plugin for Flutter, based on SoLoud audio engine",
+  "description": "Documentation of flutter_soloud, a low-latency audio plugin for Flutter on Android, iOS, macOS, Windows, Linux and web, based on the SoLoud engine",
   "content": {
     "zoomImages": true
   },
