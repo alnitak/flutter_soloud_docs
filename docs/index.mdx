@@ -1,21 +1,23 @@
 ---
 title: flutter_soloud Documentation
-description: A cross-platform audio plugin for Flutter using the SoLoud audio engine
+description: "An audio plugin for Flutter games and apps: low-latency playback, 3D audio, filters, streaming and synthesis on Android, iOS, macOS, Windows, Linux and web"
 ---
 
-## Platform Support
+flutter_soloud is a high-performance audio plugin for Flutter, designed primarily for games and immersive applications. Built on the SoLoud audio engine, it provides low latency, high-quality audio playback with advanced features, on Android, iOS, macOS, Windows, Linux and the web.
 
-||Linux|Windows|Android|MacOS|iOS|Web|
-|-|:-:|:-:|:-:|:-:|:-:|:-:|
-|Support|💙|💙|💙|💙|💙|💙|
-|Minimum Version|Any|Any|21|10.15|13.0|Any|
+<CardGroup cols={3}>
+  <Card title="Install" icon="download" href="/get_started/setup">
+    Add the plugin to your app and set up each platform.
+  </Card>
+  <Card title="Play your first sound" icon="play" href="/get_started/quickstart">
+    Initialize the engine, load a sound and play it.
+  </Card>
+  <Card title="Learn the concepts" icon="diagram-project" href="/get_started/concepts">
+    Sources, voices, buses and filters, and how they connect.
+  </Card>
+</CardGroup>
 
-## What is flutter_soloud?
-
-A high-performance audio plugin designed primarily for games and immersive applications. 
-If you merely need to play audio (such as playing a single sound effect or a non-looped song), and you don't need to worry about latency, there are other Flutter plugins you can use, such as the popular [`audioplayers` plugin](https://pub.dev/packages/audioplayers).
-
-Built on the SoLoud audio engine, it provides low latency, high-quality audio playback with advanced features.
+## What Is flutter_soloud?
 
 <Card title="from the underlying engine's homepage" href="https://solhsa.com/soloud/index.html">
 *SoLoud is an easy to use, free, portable c/c++ audio engine for games.*
@@ -28,44 +30,6 @@ In other words, it is calling the C/C++ methods of the underlying audio engine d
 
 For a full API Reference, see the [flutter_soloud](https://pub.dev/documentation/flutter_soloud/latest/flutter_soloud/) documentation.
 
-## Key Features
-
-### Core Audio
-- ⚡ Low latency, high performance playback with optional render-ahead ring (native)
-- 🌐 Multi-threaded WebAudio AudioWorklet rendering on web
-- 🔄 Gapless looping for background music and ambience
-- 💾 Flexible memory management (RAM or disk streaming)
-- 🔀 Stereo buffer joining (`joinTwoSources`)
-- 🎵 Multiple concurrent voices
-- 🎵 Mixing busses, grouping voices with their own volume, panning and filters
-- 📊 Real-time audio visualization (wave/FFT data)
-
-### Advanced Audio Control
-- 🎮 3D positional audio with Doppler effect
-- 🌊 Live waveform generation
-- ⚡ Real-time lock-free PCM mixer injection (`setRealtimeStream`) with instantaneous lookahead re-rendering and zero-GC `SoLoudIsolate` synthesis
-- 🧬 Synchronous custom audio generators (`createCustomAudioSource`) and multi-instance custom DSP filters (`customFilter(0..7)`)
-- ⏱️ Time-based faders for attributes
-- 🎛️ Audio parameter oscillators
-- 🔴 Mixer output capture for recording or streaming
-
-### Format Support
-- 🎵 MP3, WAV, OGG, and FLAC playback, plus native platform decoding for M4A, MP4 (audio tracks), AAC, AC-3, and E-AC-3
-- 🌊 Multiple waveform types:
-  - Square, Saw, Sine, Triangle
-  - Bounce, Jaws, Humps
-  - Filtered Square and Saw
-
-### Effects & Streaming
-- 🎛️ Rich effects system including:
-  - Echo, Freeverb, Bassboost, Biquad Resonant
-  - Equalizer, Pitch Shifter, Flanger, Wave Shaper
-  - Limiter, Compressor, Lofi, Robotize, Amplitude Modulator
-  - Up to 8 multi-instance user-programmable `CustomFilter` slots per scope
-- 🔄 Buffered audio streaming with:
-  - Multiple PCM formats (signed le 8/16/32-bit, interleaved float 32-bit, and planar float 32-bit)
-  - MP3, WAV, FLAC, Ogg (Vorbis/Opus/FLAC), AAC (ADTS), AC-3, and E-AC-3 formats supported *(Note: MP4 and M4A containers are not supported for streaming)*
-
 ## When to Use flutter_soloud
 
 Choose flutter_soloud when you need:
@@ -74,6 +38,54 @@ Choose flutter_soloud when you need:
 - 3D positional audio
 - Multiple concurrent sound effects
 - Advanced audio effects
+
+If you merely need to play audio (such as playing a single sound effect or a non-looped song), and you don't need to worry about latency, there are other Flutter plugins you can use, such as the popular [`audioplayers` plugin](https://pub.dev/packages/audioplayers).
+
+## Platform Support
+
+| | Android | iOS | macOS | Windows | Linux | Web |
+|-|:-:|:-:|:-:|:-:|:-:|:-:|
+| Minimum version | 21 | 13.0 | 10.15 | Any | Any | Chrome 91, Edge 91, Firefox 89, Safari 16.4 |
+
+[Platform Support](/platforms) lists what each platform needs and where it differs.
+
+## Key Features
+
+### Core Audio
+- Low latency, high performance playback with optional [render-ahead ring](/advanced/latency) (native)
+- Multi-threaded WebAudio AudioWorklet rendering on [web](/platforms/web)
+- Gapless [looping](/audio/playback#looping) for background music and ambience
+- Flexible memory management (RAM or disk streaming)
+- Stereo buffer joining ([`joinTwoSources`](/audio/loading#joining-two-buffers-into-stereo-jointwosources))
+- Multiple concurrent voices
+- [Mixing busses](/mixing/buses), grouping voices with their own volume, panning and filters
+- Real-time audio [visualization](/mixing/visualization) (wave/FFT data)
+
+### Advanced Audio Control
+- [3D positional audio](/audio/3d_audio) with Doppler effect
+- Live [waveform](/audio/waveforms) generation
+- Real-time lock-free PCM mixer injection ([`setRealtimeStream`](/advanced/realtime_streaming)) with instantaneous lookahead re-rendering and zero-GC `SoLoudIsolate` synthesis
+- Synchronous custom audio generators (`createCustomAudioSource`) and multi-instance [custom DSP filters](/advanced/custom_dsp) (`customFilter(0..7)`)
+- Time-based [faders](/audio/volume) for attributes
+- Audio parameter oscillators
+- [Mixer output capture](/advanced/mixer_output_capture) for recording or streaming
+
+### Format Support
+- MP3, WAV, OGG, and FLAC playback, plus native platform decoding for M4A, MP4 (audio tracks), AAC, AC-3, and E-AC-3: see [Supported Formats](/audio/formats)
+- Multiple waveform types:
+  - Square, Saw, Sine, Triangle
+  - Bounce, Jaws, Humps
+  - Filtered Square and Saw
+
+### Effects & Streaming
+- Rich [effects system](/mixing/filters) including:
+  - Echo, Freeverb, Bassboost, Biquad Resonant
+  - Equalizer, Pitch Shifter, Flanger, Wave Shaper
+  - Limiter, Compressor, Lofi, Robotize, Amplitude Modulator
+  - Up to 8 multi-instance user-programmable `CustomFilter` slots per scope
+- Buffered audio [streaming](/advanced/streaming) with:
+  - Multiple PCM formats (signed le 8/16/32-bit, interleaved float 32-bit, and planar float 32-bit)
+  - MP3, WAV, FLAC, Ogg (Vorbis/Opus/FLAC), AAC (ADTS), AC-3, and E-AC-3 formats supported *(Note: MP4 and M4A containers are not supported for streaming)*
 
 ## Technical Details
 

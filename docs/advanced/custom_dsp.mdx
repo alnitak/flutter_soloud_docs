@@ -1,6 +1,6 @@
 ---
 title: Custom DSP & Audio Generators
-description: Write synchronous zero-latency audio generators and multi-instance custom DSP filters across Native (C/C++/Rust) and Web (Wasm/JS)
+description: Write audio generators and DSP filters in C, C++ or Rust (JavaScript on the web) that flutter_soloud calls synchronously in its audio thread
 ---
 
 ## Overview
@@ -360,7 +360,7 @@ Future<void> playCustomSound() async {
 
 ### Configuring a Custom Filter Slot
 
-Attach up to **8 independent custom filter slots (`0..7`)** to any scope (Global, Mixing Bus, or Single Sound). A slot takes a position among the filters of its scope like a built-in filter: `activate(index: 0)` puts it first and `moveTo(index)` moves it (see [Filter Order](/advanced/filters#filter-order)). Parameters can be read and set only while the slot is active: on an inactive slot they throw `SoLoudFilterNotFoundException`, and an invalid parameter index throws `SoLoudInvalidParameterException`:
+Attach up to **8 independent custom filter slots (`0..7`)** to any scope (Global, Mixing Bus, or Single Sound). A slot takes a position among the filters of its scope like a built-in filter: `activate(index: 0)` puts it first and `moveTo(index)` moves it (see [Filter Order](/mixing/filters#filter-order)). Parameters can be read and set only while the slot is active: on an inactive slot they throw `SoLoudFilterNotFoundException`, and an invalid parameter index throws `SoLoudInvalidParameterException`:
 
 ```dart
 Future<void> setupCustomFilter() async {

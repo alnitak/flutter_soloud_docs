@@ -1,0 +1,99 @@
+---
+title: Audio Output Device
+description: When flutter_soloud starts and stops the audio output device, how to keep it open, choose another device and read its sample rate
+---
+
+The engine plays through one output device of the system. You rarely need to manage it: it starts when a sound plays and stops when the engine is idle. This page covers the cases where you do: keeping it open, choosing another device, matching its sample rate and handling a start that fails.
+
+To configure the audio session of the OS (interruptions, ducking, silent mode), see [Audio Session & Interruptions](/engine/audio_session). To choose the audio backend on Linux, see [Linux](/platforms/linux#audio-backend-selection).
+
+## Output-Device Lifecycle
+
+Voice state and output-device state are separate. Pausing a voice preserves its `SoundHandle` and its SoLoud state. Device lifecycle operations only stop, start, or prewarm the platform audio output; they do not maintain a second copy of voice volume, pan, speed, fades, looping, seek position, or other properties.
+
+`play()` and `play3d()` are synchronous and return a `SoundHandle` immediately. An unpaused voice starts the output device after the voice has been created successfully. Creating a paused voice does not start the device; unpausing it later does.
+
+When no unpaused voices remain, the output device follows the configured idle timeout:
+
+- `setAudioDeviceIdleTimeout(Duration.zero)` stops it as soon as possible.
+- A positive duration keeps it running for that grace period (default is 500 ms).
+- `setAudioDeviceIdleTimeout(null)` keeps it running indefinitely, including across `deinit()` and a later `init()`.
+
+<Info>
+Android stops the audio output device when idle (when no voices are actively playing), releasing the audioserver `AudioMix` partial wakelock. If your app requires the output device to stay open indefinitely on Android, call `SoLoud.instance.setAudioDeviceIdleTimeout(null)`.
+</Info>
+
+`startAudioDevice()` temporarily starts or prewarms the output and completes after startup finishes. It does not enable permanent keep-alive; if the engine is still idle, the configured timeout begins again. Loaded sounds, active voices, and filter states are all preserved across device stop and start, so playback resumes seamlessly.
+
+`stopAudioDevice()` is an idle-only conditional stop by default, so it succeeds without interrupting active playback. Use `stopAudioDevice(force: true)` only when the output must be stopped while voices remain active; their voice state is not changed.
+
+`getAudioDeviceState()` is a cheap synchronous read of the actual current backend state as an `AudioDeviceState` enum: `uninitialized`, `stopped`, `started`, `starting`, or `stopping`. It is safe to call even before `init()`.
+
+## Changing the Output Device
+
+Use `listPlaybackDevices()` to enumerate the OS playback devices and `changeDevice()` to switch the output to one of them (or back to the system default when called without an argument):
+
+```dart
+final devices = SoLoud.instance.listPlaybackDevices();
+await SoLoud.instance.changeDevice(newDevice: devices[1]);
+```
+
+`changeDevice()` returns a `Future` because device enumeration and replacement can block; it runs off the UI isolate, so it won't freeze the app (or trigger an ANR on Android). Await it to know when the swap has finished. The replacement device is only started when the old one was running or the idle policy requires it, so a device stopped via `stopAudioDevice()` or the idle timeout stays stopped across the swap.
+
+<Info>
+On the web only the default output device is returned.
+</Info>
+
+## The Sample Rate of the Output Device
+
+The engine mixes at the `sampleRate` given to `init()`. When the output device works at another rate, everything the engine plays is converted to it, which costs some CPU and a little of the sound's quality. `getPlaybackDeviceSampleRate()` gives the rate the device works at now, and can be called before `init()` to initialize the engine at that rate:
+
+```dart
+final deviceRate = await SoLoud.instance.getPlaybackDeviceSampleRate();
+await SoLoud.instance.init(
+  sampleRate: deviceRate == 48000 ? 48000 : 44100,
+);
+```
+
+Without an argument it is the rate of the system default output device. Pass one of the devices of `listPlaybackDevices()` to ask for another:
+
+```dart
+final devices = SoLoud.instance.listPlaybackDevices();
+final rate = await SoLoud.instance.getPlaybackDeviceSampleRate(
+  device: devices[1],
+);
+```
+
+Devices differ, also on the same machine: the speakers of a Mac can work at 44100 Hz while a monitor connected to it works at 48000 Hz. The speaker of an iPhone 16 works at 48000 Hz and stays there when the engine is initialized at 44100 Hz, so an engine at the default rate is converted on it.
+
+<Warning>
+Choose among the rates the app is made for, as in the example above, rather than passing on whatever the device reports:
+
+- A device can work at 96000 or 192000 Hz. An engine at that rate mixes two or four times the samples, and the same `bufferSize` lasts half or a quarter of the time.
+- A sound whose rate is not the engine's is resampled while it plays, one voice at a time. With sounds made at 44100 Hz, an engine at 48000 Hz moves the conversion from the output to every voice.
+- The rate of the device can change later, when the output moves to another device or the user changes it in the system settings. The engine keeps the rate it was initialized with and converts again.
+</Warning>
+
+The result is `null` when the device is not found and where the system opens the device at whatever rate is asked for: on Linux with ALSA, and on Android 10 and older.
+
+<Info>
+On Android and on the web the rate is read by opening an output for a moment, so call `getPlaybackDeviceSampleRate()` once, not repeatedly. On Android that takes more than 100 milliseconds (60 to 190 on a Galaxy S22 Ultra, up to 500 for a device taken from the list), which is why the call runs off the UI thread on the native platforms and returns a `Future`.
+</Info>
+
+## Automatic Device Start Failures
+
+`play()`, `play3d()`, `setPause()`, `pauseSwitch()`, `speechText()`, `playClocked()`, `play3dClocked()` and `playScheduled()` request the output-device start on a background scheduler instead of blocking for it. This keeps them synchronous and non-blocking, but it also means they **cannot throw** when that start fails — they return before it has been attempted. `SoLoudAudioDeviceFailedToStartCppException` is therefore no longer thrown by these methods.
+
+Instead, subscribe to `SoLoud.instance.audioDeviceStartFailures` to be notified when an automatic start fails (after the backend has already rebuilt the device and retried). Voice state is untouched, so recovery is usually just an explicit start:
+
+```dart
+SoLoud.instance.audioDeviceStartFailures.listen((_) async {
+  try {
+    await SoLoud.instance.startAudioDevice();
+  } on SoLoudAudioDeviceFailedToStartCppException {
+    // Still unavailable: tell the user, or back off and retry later.
+  }
+});
+```
+
+`startAudioDevice()` and `changeDevice()` are the exceptions: they await their device operation and report failures directly to their caller, so they do not emit on this stream.

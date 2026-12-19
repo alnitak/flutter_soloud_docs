@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 404" width="800" height="404" role="img" aria-label="What a push buffer stream in preserved mode, one in released mode and a pull buffer stream keep in memory">
+<title>What a push buffer stream in preserved mode, one in released mode and a pull buffer stream keep in memory</title>
+<style>
+  text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .surface { fill: #191919; stroke: #343434; stroke-width: 1; }
+  .node { fill: #242628; stroke: #4b4f55; stroke-width: 1.25; }
+  .acc { fill: #1b2e45; stroke: #338ced; }
+  .dash { stroke-dasharray: 5 4; }
+  .none { fill: none; }
+  .t { fill: #efefef; font-size: 13.5px; font-weight: 600; }
+  .s { fill: #9c9c9c; font-size: 12px; }
+  .p { fill: #efefef; font-size: 12px; }
+  .m { fill: #efefef; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+  .c { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: 11.5px; }
+  .h { fill: #9c9c9c; font-size: 10.5px; font-weight: 600; letter-spacing: 0.07em; }
+  .edge { fill: none; stroke: #8b8f96; stroke-width: 1.5; }
+  .ah { fill: #8b8f96; }
+  .line { stroke: #8b8f96; stroke-width: 1.25; fill: none; }
+  .grid { stroke: #2b2b2b; stroke-width: 1; fill: none; }
+  .afill { fill: #338ced; }
+  .asoft { fill: #1b2e45; stroke: #338ced; stroke-width: 1.25; }
+  .astroke { stroke: #338ced; stroke-width: 2; fill: none; }
+  .mark { stroke: #efefef; stroke-width: 2; fill: none; }
+  .markf { fill: #efefef; }
+  .k1 { stroke: #338ced; stroke-width: 2; fill: none; }
+  .k2 { stroke: #e76624; stroke-width: 2; fill: none; stroke-dasharray: 7 4; }
+  .k3 { stroke: #00a888; stroke-width: 2; fill: none; stroke-dasharray: 2 4; stroke-linecap: round; }
+</style>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+<rect x="0.5" y="0.5" width="799" height="403" rx="10" class="surface"/>
+<text x="230" y="28" class="h" text-anchor="start">START OF THE AUDIO</text>
+<text x="770" y="28" class="h" text-anchor="end">END</text>
+<text x="20" y="72" class="t" text-anchor="start">Push buffer</text>
+<text x="20" y="90" class="m" text-anchor="start">BufferingType</text>
+<text x="20" y="106" class="m" text-anchor="start">  .preserved</text>
+<rect x="230" y="62" width="540" height="28" rx="5" class="node dash"/>
+<rect x="230" y="62" width="334.8" height="28" rx="5" class="asoft"/>
+<path d="M424.4 55V97" class="mark"/>
+<path d="M419.4 49H429.4L424.4 56z" class="markf"/>
+<text x="230" y="116" class="s" text-anchor="start">Everything received stays in memory: seek, loop and several voices work.</text>
+<text x="20" y="180" class="t" text-anchor="start">Push buffer</text>
+<text x="20" y="198" class="m" text-anchor="start">BufferingType</text>
+<text x="20" y="214" class="m" text-anchor="start">  .released</text>
+<rect x="230" y="170" width="540" height="28" rx="5" class="node dash"/>
+<rect x="230" y="170" width="194.4" height="28" rx="5" class="node"/>
+<text x="327.2" y="188" class="s" text-anchor="middle">freed</text>
+<rect x="424.4" y="170" width="140.4" height="28" rx="5" class="asoft"/>
+<path d="M424.4 163V205" class="mark"/>
+<path d="M419.4 157H429.4L424.4 164z" class="markf"/>
+<text x="230" y="224" class="s" text-anchor="start">The data already played is freed. The position always reads 0.</text>
+<text x="20" y="288" class="t" text-anchor="start">Pull buffer</text>
+<text x="20" y="306" class="m" text-anchor="start">setPullBufferStream</text>
+<rect x="230" y="278" width="540" height="28" rx="5" class="node dash"/>
+<rect x="416.3" y="278" width="83.7" height="28" rx="5" class="asoft"/>
+<path d="M424.4 271V313" class="mark"/>
+<path d="M419.4 265H429.4L424.4 272z" class="markf"/>
+<path d="M578.0 292L506.0 292" class="edge" marker-end="url(#ah)"/>
+<text x="584.0" y="296" class="s" text-anchor="start"><tspan class="c">onMoreDataIsNeeded</tspan></text>
+<text x="230" y="332" class="s" text-anchor="start">A fixed window of decoded data moves with the play position.</text>
+<rect x="230" y="372" width="26" height="14" rx="3" class="asoft"/>
+<text x="264" y="383" class="s" text-anchor="start">in memory</text>
+<rect x="350" y="372" width="26" height="14" rx="3" class="node dash"/>
+<text x="384" y="383" class="s" text-anchor="start">not received or not kept</text>
+<path d="M560 370V388" class="mark"/>
+<text x="570" y="383" class="s" text-anchor="start">play position</text>
+</svg>

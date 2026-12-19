@@ -1,6 +1,6 @@
 ---
-title: Playback Controls
-description: Learn how to control audio playback
+title: Audio Playback
+description: Play, pause, stop, seek and loop sounds with flutter_soloud, fade them in and out without clicks, and manage voices
 ---
 
 ## Basic Playback
@@ -40,197 +40,35 @@ To make things simpler and faster in some circumstances, you can use the `playSo
 SoLoud.instance.playSource(asset: 'assets/your-audio-file.mp3'); // accepts file and url also
 ```
 
-## Sample-accurate scheduling with `playClocked`
+### Starting a Sound Without a Click
 
-When you call `play()`, the sound starts at the beginning of the **next output audio buffer**. This has two consequences:
-
-- the delay between your call and the audible start is anywhere between 0 and one buffer (~46 ms with the default buffer size of 2048 samples at 44100 Hz, ~93 ms at 4096), and
-- every sound started within the same buffer begins at the **exact same sample**. Rapidly launched sounds "clump" together (they sum into one louder sound), and periodic sounds — a metronome being the classic example — get an audibly irregular rhythm: the spacing between ticks becomes a multiple of the buffer size instead of the spacing you asked for.
-
-`playClocked()` solves this by scheduling the sound at a given *time* instead of "as soon as possible":
+A sound starts at its full volume from its first sample. When that sample is not silence, the start is often heard as a click: a loop region that starts in the middle of the sound (`loopingStartAt`), a sound started paused and moved with `seek`, a recording cut in the middle of a wave. Since 5.6.0 `fadeIn` fades the sound in from silence:
 
 ```dart
-SoundHandle playClocked(
-  AudioSource sound,
-  Duration soundTime, {
-  int busId = 0,
-  double volume = 1,
-  double pan = 0,
-  double scale = 1,
-  bool looping = false,
-  Duration loopingStartAt = Duration.zero,
-  Duration? loopingEndAt,
-  int? loopingStartOffsetAt,
-  int? loopingEndOffsetAt,
-  Duration? repeatEvery,
-});
-```
-
-You pass your app's own "physics time" — any monotonically increasing clock in `Duration` form. The first call anchors that clock to the audio output clock; every following call is then placed on the output timeline with **sample accuracy**, so the spacing between sounds matches the spacing of the given times regardless of the engine buffer size:
-
-```dart
-var physicsTime = Duration.zero;
-
-// Metronome: an even rhythm even with a large audio buffer.
-Timer.periodic(const Duration(milliseconds: 100), (_) {
-  physicsTime += const Duration(milliseconds: 100);
-  SoLoud.instance.playClocked(tickSound, physicsTime);
-});
-```
-
-The 3D variant works the same way, with position and velocity instead of pan:
-
-```dart
-SoLoud.instance.play3dClocked(
+final handle = SoLoud.instance.play(
   sound,
-  physicsTime,
-  posX, posY, posZ,
-  velX: 0, velY: 0, velZ: 0,
-  volume: 1.0,
-  scale: 1.0,
-  looping: false,
+  fadeIn: const Duration(milliseconds: 20),
 );
 ```
 
-And both are available on mixing buses as `bus.playClocked(...)` and `bus.play3dClocked(...)`.
+10 to 20 milliseconds are enough to remove the click; a longer time is a fade-in. `fadeIn` is off by default (`Duration.zero`).
 
-**How it behaves:**
+- The fade does not use the volume of the sound: `getVolume` gives the `volume` asked from the start, and `fadeVolume` can run at the same time.
+- A sound started with `paused: true` fades in when it is resumed.
+- The fade is made once, when the sound starts: not when it loops.
+- `play3d`, `bus.play` and `bus.play3d` take the same parameter.
 
-- The first clocked play after `init()` anchors your clock to the audio clock and plays about **two output buffers later**. This built-in lead guarantees there is always at least one buffer of slack to absorb the jitter of your timer/clock calls.
-- Times must be **monotonically increasing**. If the engine sees the clock going backwards (e.g. a new session with its own time base) or a jump of more than ~2 seconds, it re-anchors to the new time.
-- A call whose scheduled time is already in the past plays **as soon as possible** instead — the engine can delay sounds, not advance them. So call slightly *ahead* of the intended moment.
-- All `play*` parameters (including `scale`, `looping`, `loopingStartAt`, `loopingEndAt`, `loopingStartOffsetAt`, `loopingEndOffsetAt`) are fully supported.
-- All clocked calls share a single anchor per engine, so they should all use the same time base.
 
-**Related low-level methods:**
+## Beyond `play()`
 
-```dart
-// Delay a sound by an exact number of samples (this is what playClocked
-// uses internally). Start paused, set the delay, then unpause:
-final handle = SoLoud.instance.play(sound, paused: true);
-SoLoud.instance.setDelaySamples(handle, 44100); // 1 second at 44100 Hz
-SoLoud.instance.setPause(handle, false);
+`play()` starts a sound at its normal speed, at the start of the next audio buffer. Other pages cover what goes further:
 
-// How long a voice has been playing (stream time):
-final streamTime = SoLoud.instance.getStreamTime(handle);
-
-// Reset the clocked-play clock: the next playClocked/play3dClocked call
-// re-anchors to your time base as if no clocked play was ever made. Useful
-// when starting a new scheduling session or resuming a paused clock.
-SoLoud.instance.resetStreamTime();
-```
-
-**Pros of `playClocked` vs `play`:**
-
-- Sample-accurate spacing between sounds (sub-millisecond), independent of the buffer size
-- No clumping of rapidly launched sounds
-- No rhythm drift over time: each call is placed against a persistent anchor, so timer jitter does not accumulate
-
-**Cons of `playClocked` vs `play`:**
-
-- Higher, constant latency (~2 output buffers behind the given times, by design)
-- You must provide a monotonically increasing time and call slightly ahead of the scheduled time
-- A single shared anchor: all clocked calls must use the same clock
-
-**Rule of thumb:**
-
-- Use `play()` for one-shot, reactive sounds — UI feedback, gunshots on demand, background music, anything looping — where "as soon as possible" is the right answer and the lowest latency matters.
-- Use `playClocked()` for *scheduled* sound — metronomes, step sequencers, rhythm games, footstep or machine-gun patterns, and any rapid repeated effect that must not clump. If you are calling `play()` from a periodic timer and the rhythm matters, switch those calls to `playClocked()` with an accumulated time and stop worrying about the buffer size.
-- When it is the same sound at a fixed period, one call with `repeatEvery` does it without a timer: see [Repeating a sound](#repeating-a-sound-repeatevery).
-
-See `example/lib/metronome/metronome.dart` for a demo of clocked playback.
-
-## Scheduling on the engine clock: `playScheduled`
-
-`playClocked()` is fed with *your* clock and can't schedule more than ~2 seconds ahead (longer gaps look like a clock jump and get re-anchored). When you need to schedule sounds at absolute times — a music score, a "playback manifest", cutscenes — use the engine's own clock instead:
-
-```dart
-// The engine's global stream time. Advances only while audio is mixing.
-final now = SoLoud.instance.getEngineTime();
-
-// Start a sound at an absolute engine time, with sample accuracy, at any
-// distance in the future. Optional [duration] stops it automatically.
-SoundHandle playScheduled(
-  AudioSource sound,
-  Duration atTime, {
-  Duration? duration,
-  int busId = 0,
-  double volume = 1,
-  double pan = 0,
-  double scale = 1,
-  bool looping = false,
-  Duration loopingStartAt = Duration.zero,
-  Duration? loopingEndAt,
-  int? loopingStartOffsetAt,
-  int? loopingEndOffsetAt,
-  Duration? repeatEvery,
-});
-
-// Stop or fade a sound at an absolute engine time. Both are
-// sample-accurate; [thenStop] stops the sound when the fade ends.
-void stopScheduled(SoundHandle handle, Duration atTime);
-void fadeScheduled(
-  SoundHandle handle,
-  Duration atTime,
-  double to,
-  Duration time, {
-  bool thenStop = false,
-});
-```
-
-Read the clock once, schedule a batch against it, and cancel anything still pending on pause:
-
-```dart
-final now = SoLoud.instance.getEngineTime();
-for (final note in upcomingNotes) {
-  final atTime = now + note.offsetFromNow;
-  final handle = SoLoud.instance.playScheduled(note.source, atTime);
-  SoLoud.instance.stopScheduled(handle, atTime + note.duration);
-}
-
-// On pause: cancel sounds that haven't started yet.
-final cutoff = SoLoud.instance.getEngineTime();
-```
-
-Times in the past are harmless: a `playScheduled` in the past plays as soon as possible, a `stopScheduled`/`fadeScheduled` in the past applies immediately. There is no anchor to reset and no time-window limit. Scheduled stops are sample-accurate — unlike `scheduleStop()`, which measures from call time and is quantized to buffer boundaries. Also available as `bus.playScheduled(...)`.
-
-**`playClocked` or `playScheduled`?**
-
-- `playClocked` is better for **rapid, open-ended** sounds driven by your own loop (metronome, game SFX patterns): fire-and-forget with your own time base, no clock queries, and its built-in 2-buffer lead absorbs timer jitter automatically.
-- `playScheduled` is better for **pre-planned** playback (scores, manifests): schedule arbitrarily far ahead, pin stops and fades to absolute times, and cancel pending sounds on pause. The price is reading `getEngineTime()` and doing the anchoring yourself — keep a lead of ~100–200 ms so calls always land ahead of their scheduled time.
-
-## Repeating a sound: `repeatEvery`
-
-`playClocked`, `playScheduled`, `play3dClocked`, `play3dScheduled` and the same methods of a mixing bus take an optional `repeatEvery`. With it, one call starts the sound again at that period until the voice is stopped. The engine starts every pass on its exact sample, so the cadence does not depend on a timer, on the frame rate or on the buffer size.
-
-```dart
-// When the trigger is pressed: a shot every 100 ms, the first one at once.
-final burst = SoLoud.instance.playScheduled(
-  gunshot,
-  Duration.zero,
-  repeatEvery: const Duration(milliseconds: 100),
-);
-
-// When it is released: no further shot, and the last ones ring out.
-SoLoud.instance.stopRepeating(burst);
-```
-
-**How it behaves:**
-
-- `soundTime` (or `atTime`) is the time of the first pass. A time of `Duration.zero` with `playScheduled` plays it as soon as possible.
-- A pass does not cut the ones that still sound: a sound longer than the period overlaps itself, up to 256 passes at once.
-- The whole repetition is **one voice** with one `SoundHandle`. `setPause`, `setVolume`, `setPan`, the faders and the 3D setters act on all of it, and it counts as one active voice. Every pass has the same volume, pitch and position.
-- It does not end by itself. `stop(handle)` cuts every pass at once. `stopRepeating(handle)` starts no further pass and lets the ones that sound play to their end; the voice then ends by itself. With `playScheduled`, `duration` stops the whole repetition at `atTime + duration`.
-- The period is measured at the speed the voice starts with (`scale`). Changing the speed afterwards, with `setRelativePlaySpeed` or by the Doppler shift of a 3D voice, changes the cadence together with the pitch. To change the cadence, call `stopRepeating` and start a new repetition.
-
-<Info>
-Only a sound held decoded in memory can repeat: one loaded with `LoadMode.memory` (the default), or a buffer stream with `BufferingType.preserved` after `setDataIsEnded`. A `LoadMode.disk` stream, a buffer stream that still receives data and a waveform throw `SoLoudNotImplementedException`. `repeatEvery` cannot be combined with `looping`.
-</Info>
-
-**`repeatEvery` or one play per sound?**
-
-- `repeatEvery` is better when every pass is the same sound at a fixed period: automatic gunfire, a metronome, an engine tick, steady footsteps.
-- One `playClocked` per sound is better when each one differs (a pitch variation or another position per shot) or when the cadence changes while it plays.
+| To | See |
+|---|---|
+| Start, stop or repeat sounds on an exact sample with `playClocked`, `playScheduled` and `repeatEvery` | [Scheduling & Repeating](/audio/scheduling) |
+| Change the speed of a sound, with or without its pitch | [Speed & Pitch](/audio/speed) |
+| Place a sound in space with `play3d` | [3D Audio](/audio/3d_audio) |
+| Lower the latency of `play()` with the render-ahead ring | [Latency & the Render-Ahead Ring](/advanced/latency) |
 
 ## Playback Controls
 
@@ -248,11 +86,66 @@ SoLoud.instance.setPause(handle, false); // resume
 final isPaused = SoLoud.instance.getPause(handle);
 ```
 
+A pause cuts the sound where it is, and a resume starts it there at full level. When the sound is loud at that point, both are often heard as a click. Since 5.6.0 `fade` fades the sound to silence before pausing it, and fades it back in when it resumes:
+
+```dart
+const fade = Duration(milliseconds: 20);
+
+SoLoud.instance.setPause(handle, true, fade: fade); // fade out, then pause
+SoLoud.instance.setPause(handle, false, fade: fade); // resume and fade in
+SoLoud.instance.pauseSwitch(handle, fade: fade);
+```
+
+10 to 20 milliseconds are enough to remove the click. `fade` is off by default (`Duration.zero`).
+
+- The calls return at once. `getPause` returns the state that was asked for: `true` as soon as the pause is requested, while the sound still fades out.
+- During the fade out the sound plays on: its position moves and its filters run. It is paused when the fade ends.
+- A sound that is not heard is paused at once, as without `fade`: one that has not started yet (`playScheduled`) and one at volume 0. So is every sound while the audio device is stopped.
+- Resuming with `fade` during the fade out turns the fade back from the level it has reached: a quick pause and resume does not leave a gap. Resuming without `fade` puts the sound back at full level at once.
+- The fade is not the volume of the handle: `getVolume` still returns the volume that was set, and a `setVolume` or a `fadeVolume` during the fade changes the level of the sound, not the fade.
+- `handle` can be a voice group or the handle of a [mixing bus](/mixing/buses): a pause menu can fade everything a bus plays with one call.
+- With the render-ahead ring (`init(renderAheadFrames:)`) the fades start after the audio that is already mixed.
+
 ### Stopping Playback
 
 ```dart
 await SoLoud.instance.stop(handle);
 ```
+
+`stop` cuts the sound where it is. When the sound is playing at that moment, the cut is often heard as a click. Since 5.6.0 `fadeOut` fades the sound to silence first, and the sound stops at the end of the fade:
+
+```dart
+await SoLoud.instance.stop(
+  handle,
+  fadeOut: const Duration(milliseconds: 20),
+);
+```
+
+10 to 20 milliseconds are enough to remove the click. `fadeOut` is off by default (`Duration.zero`).
+
+- The future completes when the fade has ended and the sound is stopped. Until then the handle is valid.
+- A sound that is not heard is stopped at once, as without `fadeOut`: a paused one, one that has not started yet (`playScheduled`) and one at volume 0. So is every sound while the audio device is stopped.
+- Calling `stop` again during the fade never makes the sound last longer: without `fadeOut` it stops at once, with a shorter one it ends sooner. A stop already scheduled (`scheduleStop`, `stopScheduled`, `fadeScheduled`) is not postponed either.
+- The fade is not the volume of the handle: `getVolume` still returns the volume that was set, and a `setVolume` or a `fadeVolume` during the fade changes the level of the sound, not the fade.
+- `handle` can be a voice group: each of its voices fades or stops at once by its own state.
+- With the render-ahead ring (`init(renderAheadFrames:)`) the fade starts after the audio that is already mixed, so the sound is heard to end later than `fadeOut` by the depth of the ring.
+
+`stopAll` and `stopAudioSource` take the same `fadeOut`:
+
+```dart
+// Every sound that is playing
+SoLoud.instance.stopAll(fadeOut: const Duration(milliseconds: 20));
+
+// Every instance of one sound
+SoLoud.instance.stopAudioSource(
+  sound,
+  fadeOut: const Duration(milliseconds: 20),
+);
+```
+
+They return at once, without waiting for the fade: each sound ends, and emits its `handleIsNoMoreValid` event, when its fade is over. A sound played during the fade is not stopped. To dispose a sound that is playing without a click, see [Loading Audio](/audio/loading).
+
+For a fade-out that is meant to be heard, see `fadeVolume` with `thenStop` in [Volume & Panning](/audio/volume).
 
 A voice started with `repeatEvery` can also be told to start no further pass and let the ones that sound finish:
 
@@ -264,11 +157,35 @@ SoLoud.instance.stopRepeating(handle);
 
 ```dart
 // Seek to specific position
-SoLoud.instance.seek(handle, Duration(seconds: 5));
+await SoLoud.instance.seek(handle, const Duration(seconds: 5));
 
 // Get current position
 final position = SoLoud.instance.getPosition(handle);
 ```
+
+Since 5.6.0 `seek` returns a `Future<void>`; before, it returned nothing. Without `fade` the sound is moved before `seek` returns, as it always was, and the future does not need to be awaited. In a project that enables the `unawaited_futures` or `discarded_futures` lint, add `await` or wrap the call in `unawaited(...)`.
+
+A seek makes the sound jump from one point to another, which is often heard as a click. With `fade` the sound fades to silence, is moved, and fades back in over the same time:
+
+```dart
+await SoLoud.instance.seek(
+  handle,
+  const Duration(seconds: 30),
+  fade: const Duration(milliseconds: 20),
+);
+```
+
+10 to 20 milliseconds are enough to remove the click. `fade` is off by default (`Duration.zero`).
+
+- The future completes when the sound has been moved, after the fade out. Until then `getPosition` returns the position before the seek, still moving on.
+- Seeking again before the sound has been moved, as a slider does while it is dragged, only replaces the position. The sound is moved once, to the last one, and every future returned meanwhile completes then: no debounce is needed.
+- A sound that is not heard has nothing to fade out and is moved at once: a paused one (it fades in when it resumes), one that has not started yet (`playScheduled`) and one at volume 0. So is every sound while the audio device is stopped.
+- If the sound ends or is stopped during the fade out, it is not moved and the future completes with a `SoLoudInvalidParameterException`, as a seek of a sound that has ended throws one. Before 5.6.1 the future completed normally.
+- With `fade`, an error of the seek itself completes the future instead of being thrown by the call, and the sound fades back in where it is. Errors known before the fade (a handle that cannot seek, a negative `fade`) are still thrown by the call.
+- A sound that is fading out to a pause (`setPause` with `fade`) is moved when it has been paused, with or without `fade`.
+- The fade is not the volume of the handle: `getVolume` and `setVolume` are not affected.
+- `handle` can be a voice group.
+- With the render-ahead ring (`init(renderAheadFrames:)`) the fades start after the audio that is already mixed.
 
 ## Looping
 
@@ -315,7 +232,7 @@ Duration? SoLoud.instance.getLoopEndPoint(handle);
 SoLoud.instance.setLoopEndPoint(handle, time);
 ```
 
-### Fading at the wrap of a loop region
+### Fading at the Wrap of a Loop Region
 
 A voice that loops a region wraps from the loop end point straight to the loop point. When the region is cut at any point, such as a passage of a song that the user marks to practise, the two samples on either side of the wrap are unrelated, and the wrap clicks.
 
@@ -353,91 +270,6 @@ A few milliseconds are enough to remove the click. The level goes down to silenc
 The default is `Duration.zero`, which keeps the wrap sample-exact. Leave it so for sample instruments and for music with prepared loop points, where the two ends of the region already match.
 </Info>
 
-## Playback Speed
-
-Set initial playback speed directly when starting playback:
-
-```dart
-// Set initial speed multiplier with [scale] (1.0 is normal speed)
-final handle = SoLoud.instance.play(
-  sound,
-  scale: 1.5, // Play 1.5x faster
-);
-```
-
-<Info>
-The `scale` parameter is available on all `play*` methods (`play`, `play3d`, `playClocked`, `play3dClocked`, `playScheduled`, and `Bus.play*`).
-</Info>
-
-Adjust the playback speed of an already playing sound:
-
-```dart
-// Set relative play speed (1.0 is normal speed)
-SoLoud.instance.setRelativePlaySpeed(handle, 2.0); // Play twice as fast
-
-// Get current play speed
-final speed = SoLoud.instance.getRelativePlaySpeed(handle);
-```
-
-<Info>
-`setRelativePlaySpeed()` and the `volume`, `pan` and `scale` arguments of the `play*` methods throw `ArgumentError` for NaN or infinite values.
-</Info>
-
-## Render-Ahead Ring (Native Only)
-
-The experimental **render-ahead ring** decouples the device buffer period from the engine's internal mixing quantum.
-
-### How It Works
-
-When `renderAheadFrames > 0` is passed to `SoLoud.instance.init()`, the engine mixes into an engine-owned ring buffer ahead of the output device:
-
-- **Ultra-low latency**: Reactive calls like `play()` and `playScheduled()` are mixed retroactively into the not-yet-played portion of the ring buffer. As a result, keypress-to-sound latency approaches the small device period (e.g. 512 frames / ~11 ms) even when running with a large mix `bufferSize` (e.g. 2048 or 4096 frames).
-- **Graceful degradation**: Sources that cannot be re-read (such as released buffer streams, live pull streams, or speech) and voices using non-snapshot-able filters degrade gracefully to standard buffer-boundary behavior.
-- **Ended-voice timing**: Ended-voice callbacks may fire up to `renderAheadFrames` earlier than before when the ring is enabled.
-- **Web**: The render-ahead ring is native-only and ignored on the web.
-
-```dart
-// Initialize with render-ahead ring enabled:
-await SoLoud.instance.init(
-  bufferSize: 2048,
-  devicePeriodFrames: 512,  // Hardware device period
-  renderAheadFrames: 1536,  // Mix ahead depth (e.g. bufferSize - devicePeriodFrames)
-);
-```
-
-### Latency & Clock Inspection APIs
-
-```dart
-// Check if the ring buffer is enabled
-final isEnabled = SoLoud.instance.isRenderAheadEnabled;
-
-// Get the true playhead clock (engine time of the sample currently reaching the device)
-// Equals getEngineTime() when the render-ahead ring is disabled or on web.
-final playheadTime = SoLoud.instance.getPlayheadTime();
-
-// Internal software mix cushion (render-ahead ring depth plus one device period).
-// Returns Duration.zero when the ring is disabled or on web.
-final outputLatency = SoLoud.instance.getOutputLatency();
-
-// External hardware presentation latency (OS audio pipeline, HAL/driver buffers,
-// DSP, and DAC on the active route: speakers, wired headphones, USB DAC, or Bluetooth).
-// Returns Duration.zero during warm-up or when unsupported by the active backend.
-final hardwareLatency = SoLoud.instance.getHardwareOutputLatency();
-
-// Total physical delay from an engine mix quantum to the listener's ear:
-final totalDelay = outputLatency + hardwareLatency;
-```
-
-#### `getOutputLatency()` vs `getHardwareOutputLatency()`
-
-- **`getOutputLatency()`** measures SoLoud's **internal software mix cushion** (the render-ahead ring depth plus one device period). When the render-ahead ring is disabled (the default) or on web, it returns `Duration.zero`.
-- **`getHardwareOutputLatency()`** measures the **external physical path** from the moment audio samples leave SoLoud's device callback to when they are converted by the DAC and physically leave the transducer:
-  - **Android (AAudio)**: Computed from hardware presentation timestamps (`AAudioStream_getTimestamp`) against `CLOCK_MONOTONIC` using the native stream sample rate.
-  - **iOS**: Derived from `AVAudioSession.outputLatency + AVAudioSession.IOBufferDuration`.
-  - **macOS (CoreAudio)**: Derived from the active output device's `kAudioDevicePropertyLatency`, `kAudioDevicePropertySafetyOffset`, and AudioUnit latency.
-  - **Windows (WASAPI)**: Queried via `IAudioClient::GetStreamLatency`.
-  - **Web**: Queried from the active Web Audio `AudioContext` (`outputLatency + baseLatency`).
-
 ## Voice Protection
 
 Protect important sounds from being stopped when voice limit is reached:
@@ -462,10 +294,11 @@ final activeVoices = SoLoud.instance.getActiveVoiceCount();
 final isValid = SoLoud.instance.getIsValidVoiceHandle(handle);
 ```
 
+When more sounds play than the limit, after lowering it for example, only the loudest are mixed. The others are not heard and stay where they are. Since 5.6.0 a sound that gets a place in the mix again fades in over 10 ms instead of starting with a click; the moment it is left out is still a cut.
+
 ## Best Practices
 
 - Always keep track of sound handles for sounds you need to control
 - Dispose sounds when they're no longer needed
 - Use voice protection for important sounds like background music
 - Consider setting appropriate voice limits based on your app's needs
-

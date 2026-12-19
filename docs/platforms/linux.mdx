@@ -1,0 +1,66 @@
+---
+title: flutter_soloud on Linux
+description: Choose the ALSA, PulseAudio or JACK backend, install FFmpeg for M4A, AAC and AC-3, and show VST3 editor windows on Linux
+---
+
+On Linux the plugin needs one audio runtime library to play: [Installation](/get_started/setup#platform-setup) lists the packages. This page covers what is specific to Linux after that: the audio backend, the formats that need FFmpeg and the editor windows of VST3 plugins.
+
+## Audio Backend Selection
+
+On Linux, `flutter_soloud` supports ALSA, PulseAudio, and JACK backends. By default, it uses `LinuxAudioBackend.auto` which checks and prioritizes **ALSA first**, then PulseAudio, then JACK.
+
+You can specify a preferred backend during initialization:
+
+```dart
+await SoLoud.instance.init(
+  linuxAudioBackend: LinuxAudioBackend.pulseAudio, // auto, alsa, pulseAudio, jack
+);
+```
+
+Or switch the backend dynamically at runtime:
+
+```dart
+await SoLoud.instance.setLinuxAudioBackend(LinuxAudioBackend.pulseAudio);
+```
+
+If the switch fails (for example JACK with no server running), `setLinuxAudioBackend()` throws and the engine keeps playing on the previous backend. If the PulseAudio server goes away, the device state changes to `stopped`; call `startAudioDevice()` to reopen the device once the server is back.
+
+## Extended Audio Formats on Linux (M4A, MP4, AAC, AC-3, E-AC-3)
+
+While core audio formats (MP3, WAV, FLAC, and OGG Opus/Vorbis/FLAC) are decoded by built-in and bundled libraries, extended OS-native formats on Linux (**M4A**, **MP4 audio tracks**, **AAC**, **AC-3**, and **E-AC-3**) rely on **FFmpeg** shared libraries (`libavcodec` and `libavformat`).
+
+The native engine dynamically loads these shared libraries at runtime using `dlopen` (FFmpeg 4.4 to 8 are supported, `libavcodec.so.58` through `libavcodec.so.62`), so no development headers or compile-time dependencies are required to build your app.
+
+To enable playback and streaming of these formats on Linux, ensure FFmpeg runtime libraries are installed on the user's system:
+
+```bash
+# Debian / Ubuntu / Linux Mint
+sudo apt install ffmpeg libavcodec-extra
+
+# Arch Linux / Manjaro
+sudo pacman -S ffmpeg
+
+# Fedora
+sudo dnf install ffmpeg-free # or ffmpeg from RPM Fusion
+
+# OpenSUSE
+sudo zypper install ffmpeg
+```
+
+<Info>
+If FFmpeg libraries are not installed on a Linux host, core formats (MP3, WAV, FLAC, OGG) continue to play normally. Loading M4A/MP4/AAC/AC-3/E-AC-3 files (or streaming AAC/AC-3/E-AC-3) without FFmpeg throws `SoLoudAudioFormatNotSupportedCppException`.
+</Info>
+
+## VST3 Plugin Hosting on Linux (X11 & `GDK_BACKEND`)
+
+When using desktop [VST3 Plugin Hosting](/advanced/vst3_hosting) on Linux, note that VST3 plugin editor GUIs standardly use the X11 backend. On Linux desktop sessions running Wayland, launch your Flutter application with the `GDK_BACKEND=x11` environment variable so native plugin editor windows can attach and be displayed:
+
+```bash
+GDK_BACKEND=x11 flutter run -d linux
+```
+
+## More on Linux
+
+- To link the Ogg, Vorbis, Opus and FLAC libraries of the system instead of the bundled ones, as distribution packages do, see [Xiph Codecs](/platforms/xiph_libs).
+- With ALSA, `getPlaybackDeviceSampleRate()` returns `null`: see [Output Device](/engine/output_device#the-sample-rate-of-the-output-device).
+- An app created before Flutter 3.16 needs one more step in `linux/CMakeLists.txt`: see [Installation](/get_started/setup#apps-created-before-flutter-316).

@@ -1,0 +1,121 @@
+---
+title: Supported Audio Formats
+description: The audio formats flutter_soloud loads and streams (MP3, WAV, FLAC, Ogg, AAC, M4A, AC-3), the decoder of each platform and the limits
+---
+
+Which formats you can use depends on how the audio reaches the engine and on the platform:
+
+- A sound **loaded** whole with `loadFile`, `loadAsset`, `loadUrl` or `loadMem` can be in any format of the [first table](#formats-for-loading).
+- A **stream** fed in chunks takes [fewer formats](#formats-for-streaming): MP4 and M4A cannot be streamed.
+- M4A, MP4, AAC, AC-3 and E-AC-3 are decoded by the operating system, so they [depend on the platform](#limits): on Linux they need FFmpeg, and AC-3 and E-AC-3 do not work on the web.
+
+## Formats for Loading
+
+Supported audio formats:
+| Format | Extension | Description | Decoder Backend |
+|:--|:--|:--|:--|
+| MP3 | `.mp3` | Most common compressed format | Built-in (dr_mp3) |
+| WAV | `.wav` | Uncompressed PCM audio | Built-in (dr_wav) |
+| OGG | `.ogg`, `.opus` | Ogg container with Vorbis, Opus, or FLAC | Bundled Xiph libraries |
+| FLAC | `.flac` | Lossless compression | Built-in (dr_flac) for files; Xiph libraries for streaming |
+| M4A | `.m4a` | MPEG-4 Audio (AAC/ALAC) | OS-native decoder |
+| MP4 | `.mp4` | Audio track from MP4 containers (with a video track, the first audio track is played) | OS-native decoder |
+| AAC | `.aac` | Advanced Audio Coding (ADTS) | OS-native decoder |
+| AC-3 | `.ac3` | Dolby Digital | OS-native decoder |
+| E-AC-3 | `.eac3` | Dolby Digital Plus | OS-native decoder |
+
+The OS-native decoder is the one of the platform:
+
+| Platform | Decoder for M4A, MP4, AAC, AC-3 and E-AC-3 |
+|:--|:--|
+| Android | MediaCodec |
+| iOS, macOS | AudioToolbox |
+| Windows | Windows Media Foundation, with no external software required |
+| Linux | The FFmpeg shared libraries of the system: see [Linux Needs FFmpeg](#linux-needs-ffmpeg-for-m4a-mp4-aac-ac-3-and-e-ac-3) |
+| Web | The browser (WebCodecs / Web Audio), for M4A, MP4 and AAC only: see [AC-3 and E-AC-3 Do Not Work on the Web](#ac-3-and-e-ac-3-do-not-work-on-the-web) |
+
+## Formats for Streaming
+
+[Push buffer streams](/advanced/push_buffer_streaming) (`setBufferStream`) and [pull buffer streams](/advanced/pull_buffer_streaming) (`setPullBufferStream`) take raw PCM data, or a compressed format that can be decoded while it arrives.
+
+For raw PCM data, the following formats are supported:
+- `s8` - Signed 8-bit PCM
+- `s16le` - Signed 16-bit PCM (little endian)
+- `s32le` - Signed 32-bit PCM (little endian)
+- `f32le` - 32-bit float PCM (little endian)
+
+You also need to specify the sample rate and the number of channels for raw PCM data.
+
+- `auto` - Automatically detect the format
+
+Supported formats in `auto` mode are:
+- `mp3` - MP3 format
+- `wav` - WAV format
+- `flac` - FLAC format
+- `opus` - Ogg container with Opus codec
+- `ogg` - Ogg container with Vorbis codec
+- `flac` - Ogg container with FLAC codec
+- `aac` - AAC format (raw ADTS stream)
+- `ac3` - AC-3 (Dolby Digital, where platform supported)
+- `eac3` - E-AC-3 (Dolby Digital Plus, where platform supported)
+
+These compressed formats support metadata (using the `onMetadata` callback).
+
+Ogg Opus streams with 3 to 8 channels are downmixed to stereo.
+
+AAC, AC-3 and E-AC-3 streams use the decoder of the platform:
+
+- **Windows**: Handled natively via Windows Media Foundation Transform (MFT).
+- **Linux**: Handled dynamically using system FFmpeg shared libraries (`libavcodec`). Ensure FFmpeg is installed (`sudo apt install ffmpeg libavcodec-extra` on Debian/Ubuntu, `sudo pacman -S ffmpeg` on Arch, `sudo dnf install ffmpeg-free` on Fedora).
+- **macOS / iOS / Android**: Handled natively via AudioToolbox and MediaCodec.
+- **Buffering Modes & Metadata**: Both `BufferingType.released` (bounded memory for continuous live radio) and `BufferingType.preserved` (retains data for seeking and looping) are fully supported across these formats, with automatic extraction of sample rates, channels, bitrates, ID3v2 tags, and ICY metadata.
+
+[Real-time streams](/advanced/realtime_streaming) (`setRealtimeStream`) accept raw PCM samples only: `BufferType.f32le`, `BufferType.s16le` or `BufferType.f32lePlanar`.
+
+## Limits
+
+### MP4 and M4A Cannot Be Streamed
+
+<Warning>
+MP4 and M4A containers are not supported for streaming with `setBufferStream` or `setPullBufferStream`.
+</Warning>
+
+Streaming requires packet-based or streamable audio formats. ISO base media file format containers (`.mp4`, `.m4a`) keep their index in the `moov` atom: reading it requires seeking, which means non-sequential, random-access parsing of the container. Data that arrives in chunks cannot be read that way.
+
+- To play MP4 or M4A audio, load it whole with `loadFile`, `loadAsset`, `loadUrl` or `loadMem`.
+- To stream AAC audio, send it as a raw ADTS stream. The other formats that can be streamed are MP3, WAV, FLAC, Ogg (Opus, Vorbis, FLAC), AC-3, E-AC-3 and raw PCM.
+
+### AC-3 and E-AC-3 Do Not Work on the Web
+
+<Warning>
+AC-3 (Dolby Digital) and E-AC-3 (Dolby Digital Plus) are not supported on the Web platform in any browser, neither loaded nor streamed.
+</Warning>
+
+- Google Chrome, the Chromium-based browsers and Mozilla Firefox do not support AC-3 and E-AC-3, because of Dolby licensing restrictions.
+- Safari supports AC-3 inside MP4 video containers, but its WebCodecs engine rejects raw AC-3 elementary stream frames (`InternalAudioDecoderCocoa decoding failed`).
+- The Web Audio API does not decode raw `.ac3` files.
+
+Loading or streaming AC-3 or E-AC-3 data on the web returns `PlayerErrors.audioFormatNotSupported`. Both formats are supported on the native platforms only: iOS, macOS, Android, Windows, and Linux with FFmpeg.
+
+For audio that must play in every browser, use AAC (ADTS), Opus (Ogg), MP3, FLAC, WAV or raw PCM. [Web](/platforms/web#audio-codec-streaming-support-on-web) lists what the browsers decode.
+
+### Linux Needs FFmpeg for M4A, MP4, AAC, AC-3 and E-AC-3
+
+On Linux the core formats (MP3, WAV, FLAC, Ogg) work out of the box. M4A, MP4, AAC, AC-3 and E-AC-3, loaded or streamed, are decoded by the FFmpeg shared libraries of the system (`libavcodec` and `libavformat`, FFmpeg 4.4 to 8), which the engine loads at run time:
+
+```bash
+# Debian / Ubuntu
+sudo apt install ffmpeg libavcodec-extra
+
+# Arch
+sudo pacman -S ffmpeg
+
+# Fedora
+sudo dnf install ffmpeg-free
+```
+
+Without them, loading one of these formats, or adding AAC, AC-3 or E-AC-3 data to a stream, throws `SoLoudAudioFormatNotSupportedCppException`. [Linux](/platforms/linux#extended-audio-formats-on-linux-m4a-mp4-aac-ac-3-e-ac-3) has the details and the packages of the other distributions.
+
+### Ogg Needs the Xiph Libraries
+
+Ogg files and Ogg streams (Opus, Vorbis, FLAC) are decoded by the Xiph libraries, which are part of the default build. A build made [without them](/platforms/no_xiph_libs) is smaller and cannot load or stream these formats; MP3, WAV and FLAC files still work.

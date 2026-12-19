@@ -1,10 +1,10 @@
 ---
-title: Contribute
-description: Learn how to contribute to flutter_soloud
+title: Contributing to flutter_soloud
+description: "How to work on flutter_soloud: project structure, native bindings, debugging, logging and the web build"
 showPageImage: true
 ---
 
-## Contribute
+## Native Bindings
 
 To use native code, bindings from Dart to C/C++ are generated from the header file `src/bindings.h` using [package:ffigen](https://pub.dev/packages/ffigen). `src/bindings.h` is the single source of truth for the native ABI.
 
@@ -18,7 +18,7 @@ To regenerate Dart bindings:
 3. The bindings will be automatically placed into `lib/src/bindings/flutter_soloud_ffigen.dart`.
 4. Wrap and expose the generated functions in `lib/src/bindings/bindings_player_ffi.dart` and `lib/src/soloud.dart`.
 
-#### Project structure
+## Project Structure
 
 This plugin uses the following structure:
 
@@ -32,11 +32,11 @@ This plugin uses the following structure:
 
 The `flutter_soloud` plugin utilizes a [forked](https://github.com/alnitak/soloud) repository of [SoLoud](https://github.com/jarikomppa/soloud), where the [miniaudio](https://github.com/mackron/miniaudio) audio backend is used by default.
 
-#### Debugging
+## Debugging
 
 I have provided the necessary settings in the **.vscode** directory for debugging native C++ code on Linux, macOS, and Windows. To debug on Android, please use *Android Studio* and open the project located in the ***example/android*** directory. On iOS, please use Xcode.
 
-##### Logging
+### Logging
 
 When debugging the package using the `example/` app, you might want to change the logging level to something more granular. For example, in `main()`:
 
@@ -46,15 +46,11 @@ Logger.root.level = Level.ALL;
 ```
 
 
-#### Audio Backends
-- **Apple (macOS/iOS)**: Uses `miniaudio` with CoreAudio / AVFAudio.
-- **Linux**: On Linux, `flutter_soloud` uses `miniaudio` with support for ALSA, PulseAudio, and JACK backends. By default, it prioritizes ALSA, then PulseAudio, then JACK (`LinuxAudioBackend.auto`). You can choose or switch the backend at runtime via `SoLoud.instance.setLinuxAudioBackend(LinuxAudioBackend backend)` or by passing `linuxAudioBackend` to `SoLoud.instance.init()`.
-- **Windows**: Uses `miniaudio` with WASAPI.
-- **Android**: The default audio backend is `miniaudio`, which will automatically select the appropriate audio backend based on your Android version:
-  - AAudio with Android 11.0 and newer.
-  - OpenSL|ES for older Android versions.
+## Audio Backends
 
-#### Web
+The audio backend that the engine uses on each platform is listed in [Platform Support](/platforms#audio-backends).
+
+## Web Build
 
 In the `web` directory, there is a `compile_wasm.sh` script that generates the `.js` and `.wasm` files for the native C code located in the `src` dir. Run it after installing *emscripten*. There is also a `compile_worker_and_init_soloud.sh` (`.bat` on Windows) to compile the web worker needed by native code to communicate with Dart and the `init_soloud.dart` which initializes the WASM module. The default emscripten Module name is `Module_soloud` instead of the default `Module` to prevent some other WASM plugins from conflicting.
 
@@ -62,12 +58,13 @@ The generated files are already provided, but if it is needed to modify C/C++ co
 
 The `compile_wasm.sh` script uses the `-O3` code optimization flag. To see a better errors logs, use `-O0 -g -s ASSERTIONS=1` in `compile_wasm.sh`.
 
----
+### How Native Events Reach Dart on the Web
 
 The `AudioIsolate` [has been removed](https://github.com/alnitak/flutter_soloud/pull/89) and all the logic has been implemented natively. Events like `voice ended` are sent from C back to Dart. However, since it is not possible to call Dart from a native thread (the audio thread), a new web worker is created using the WASM `EM_ASM` directive. This allows sending the `voice ended` event back to Dart via the worker.
 
 Here a sketch to show the step used:
-![sketch](https://github.com/alnitak/flutter_soloud_docs/raw/main/img/wasmWorker.png)
+
+<Image zoom src="/img/wasmWorker.png" alt="The five steps that carry an event from the C++ code to Dart through a web worker" />
 
 **#1.** This function is called while initializing the player with `FlutterSoLoudWeb.setDartEventCallbacks()`.
 It creates a Web Worker in the [WASM Module](https://emscripten.org/docs/api_reference/module.html) using the compiled `web/worker.dart`. After calling this, the WASM Module will have a new variable called `Module_soloud.wasmWorker` which will be used in Dart to receive messages.
@@ -80,4 +77,3 @@ By doing this it will be easy to use the Worker to send messages from within the
 **#4.** Here when the event message has been received, a new event is added to a Stream. This Stream is listened by the SoLoud API.
 
 **#5.** Here we listen to the event messages coming from the `WorkerController` stream. Currently, only the "voice ended" event is supported. The Stream is listened in `SoLoud._initializeNativeCallbacks()`.
-

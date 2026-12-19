@@ -1,13 +1,13 @@
 ---
-title: No Xiph libs
-description: Configure builds without OGG, Opus, Vorbis, and FLAC libraries to reduce binary size
+title: Build Without Xiph Libraries
+description: Build flutter_soloud without the Ogg, Opus, Vorbis and FLAC libraries to make the app smaller, and what no longer works
 ---
 
 ## Overview
 
 The *OGG*, *Opus*, *Vorbis*, and *FLAC* libraries are enabled by default in flutter_soloud (prebuilt libraries linked by the native build hook). However, if you don't need Ogg files or Opus/Vorbis/FLAC streaming, you can exclude these libraries to reduce your app's binary size by 600~3000 KB (depending on platform).
 
-For a complete guide on building from source, using system packages, or downloading prebuilt binaries, see the [Xiph Libraries & Codecs Guide](/get_started/xiph_libs).
+For a complete guide on building from source, using system packages, or downloading prebuilt binaries, see the [Xiph Libraries & Codecs Guide](/platforms/xiph_libs).
 
 ## Configuration Methods
 
