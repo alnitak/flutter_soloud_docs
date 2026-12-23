@@ -80,7 +80,7 @@ filters.echoFilter.decay.oscillateFilterParameter(
 ```
 
 <Info>
-- A value outside the parameter's `min`..`max` range, or NaN, is not applied: a warning is logged and the parameter keeps its value. `fadeFilterParameter` and `oscillateFilterParameter` throw an `ArgumentError` for NaN or infinite values.
+- A value outside the parameter's `min`..`max` range, or NaN, is not applied: a warning is logged and the parameter keeps its value. `fadeFilterParameter` and `oscillateFilterParameter` throw an `ArgumentError` for NaN or infinite values. Since 5.6.2 they bring a value outside the range to its nearest limit, except for the parameters of a custom filter.
 - Parameters can be set, read, faded or oscillated only while the filter is active: otherwise they throw `SoLoudFilterNotFoundException`. An invalid parameter index throws `SoLoudInvalidParameterException`.
 - A parameter of a sound's filter needs the handle of the voice (`sound.filters.echoFilter.wet(soundHandle: handle)`): without it, it throws an `ArgumentError`.
 - Since 5.6.0 a `seek` of a sound makes its filters drop the audio from before the seek they still hold: `pitchShiftFilter` plays it about 120 ms late, and `parametricEqFilter`, `limiterFilter`, `flangerFilter` and `bassBoostFilter` hold less by default. The tail of an echo or a reverb goes on. A custom filter or a VST3 effect is not told of the seek, and the filters of a bus and the global ones are not touched.
